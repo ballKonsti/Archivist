@@ -58,7 +58,8 @@ function renderSimpleMarkdown(md) {
       html += `<h2>${escapeHtml(line.slice(3))}</h2>`;
     } else if (line.startsWith("> ")) {
       if (inList) { html += "</ul>"; inList = false; }
-      html += `<blockquote>${escapeHtml(line.slice(2))}</blockquote>`;
+      const bq = escapeHtml(line.slice(2)).replace(/\*\*(.*?)\*\*/g, "<strong>$1</strong>");
+      html += `<blockquote>${bq}</blockquote>`;
     } else if (line.startsWith("- ")) {
       if (!inList) { html += "<ul>"; inList = true; }
       const item = escapeHtml(line.slice(2)).replace(/\*\*(.*?)\*\*/g, "<strong>$1</strong>");
@@ -207,14 +208,19 @@ function startWaveformLoop() {
       const grad = ctx.createLinearGradient(0, y, 0, y + barH);
       if (state.recState === "recording") {
         grad.addColorStop(0, "#fb7185");
-        grad.addColorStop(1, "#f43f5e");
+        grad.addColorStop(0.55, "#f43f5e");
+        grad.addColorStop(1, "#a855f7");
+        ctx.shadowColor = "rgba(244, 63, 94, 0.35)";
       } else if (state.recState === "paused") {
         grad.addColorStop(0, "#fbbf24");
         grad.addColorStop(1, "#d97706");
+        ctx.shadowColor = "rgba(245, 158, 11, 0.25)";
       } else {
         grad.addColorStop(0, "#38bdf8");
-        grad.addColorStop(1, "#0284c7");
+        grad.addColorStop(1, "#818cf8");
+        ctx.shadowColor = "rgba(56, 189, 248, 0.25)";
       }
+      ctx.shadowBlur = 8 * dpr;
 
       ctx.fillStyle = grad;
       ctx.beginPath();
