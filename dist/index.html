@@ -1,0 +1,149 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>School Notes</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <!-- Top Header -->
+    <header class="topbar">
+      <div class="brand">
+        <span class="brand-dot" id="brand-dot"></span>
+        <span class="brand-title">SCHOOL-NOTE</span>
+        <span class="brand-pill" id="state-pill">READY</span>
+      </div>
+      <div class="meta-bar" id="config-summary">
+        Loading config...
+      </div>
+      <div class="clock" id="clock">00:00:00</div>
+    </header>
+
+    <!-- 2x2 Bento Grid -->
+    <main class="grid">
+      <!-- Panel 1: Recorder -->
+      <section class="panel panel-rec" id="panel-rec">
+        <div class="panel-header">
+          <span class="panel-title"><span class="num">01</span> RECORDER</span>
+          <span class="kbd-hint"><kbd>R</kbd> Rec <kbd>P</kbd> Pause <kbd>S</kbd> Stop</span>
+        </div>
+
+        <div class="timer-row">
+          <div class="timer" id="rec-timer">00:00</div>
+          <div class="size-badge" id="rec-size">0.0 MB</div>
+        </div>
+
+        <div class="fields-row">
+          <label class="field">
+            <span>Subject <kbd>E</kbd></span>
+            <input type="text" id="subject-input" value="General" placeholder="e.g. Math, SEW, History" />
+          </label>
+          <label class="field">
+            <span>Teacher</span>
+            <input type="text" id="teacher-input" value="" placeholder="Optional" />
+          </label>
+        </div>
+
+        <div class="waveform-wrap">
+          <canvas id="waveform"></canvas>
+        </div>
+      </section>
+
+      <!-- Panel 2: AI Pipeline -->
+      <section class="panel panel-pipe" id="panel-pipe">
+        <div class="panel-header">
+          <span class="panel-title"><span class="num">02</span> AI PIPELINE</span>
+          <span class="stage-text" id="pipe-stage">Idle</span>
+        </div>
+
+        <div class="stepper" id="stepper">
+          <div class="step" data-step="1"><span class="dot"></span>Audio</div>
+          <div class="step-line"></div>
+          <div class="step" data-step="2"><span class="dot"></span>Whisper</div>
+          <div class="step-line"></div>
+          <div class="step" data-step="3"><span class="dot"></span>Ollama AI</div>
+          <div class="step-line"></div>
+          <div class="step" data-step="4"><span class="dot"></span>Obsidian</div>
+        </div>
+
+        <div class="progress-track">
+          <div class="progress-fill" id="pipe-progress"></div>
+        </div>
+
+        <div class="log-list" id="pipe-log"></div>
+      </section>
+
+      <!-- Panel 3: Quick Notes -->
+      <section class="panel panel-notes" id="panel-notes">
+        <div class="panel-header">
+          <span class="panel-title"><span class="num">03</span> QUICK NOTES</span>
+          <span class="kbd-hint"><kbd>N</kbd> Quick Note <kbd>Enter</kbd> Save</span>
+        </div>
+
+        <div class="notes-list" id="notes-list">
+          <div class="empty-hint">Press <kbd>N</kbd> to add a timestamped quick note during class.</div>
+        </div>
+
+        <div class="note-input-wrap">
+          <input type="text" id="note-input" placeholder="Type a quick note and press Enter..." />
+        </div>
+      </section>
+
+      <!-- Panel 4: Obsidian Vault -->
+      <section class="panel panel-vault" id="panel-vault">
+        <div class="panel-header">
+          <span class="panel-title"><span class="num">04</span> OBSIDIAN VAULT</span>
+          <span class="kbd-hint"><kbd>J</kbd>/<kbd>K</kbd> Navigate <kbd>O</kbd> Process Audio <kbd>Tab</kbd> Focus</span>
+        </div>
+
+        <div class="vault-split">
+          <div class="vault-list" id="vault-list" tabindex="0"></div>
+          <div class="vault-preview" id="vault-preview" tabindex="0">
+            <div class="empty-hint">Select a note to preview it here.</div>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <!-- Bottom Keyboard Command Bar -->
+    <footer class="keybar">
+      <div class="key-item"><kbd>R</kbd> Record</div>
+      <div class="key-item"><kbd>P</kbd>/<kbd>Space</kbd> Pause</div>
+      <div class="key-item"><kbd>S</kbd> Stop &amp; Analyze</div>
+      <div class="key-item"><kbd>N</kbd> Quick Note</div>
+      <div class="key-item"><kbd>E</kbd> Subject</div>
+      <div class="key-item"><kbd>J</kbd><kbd>K</kbd> Navigate</div>
+      <div class="key-item"><kbd>O</kbd> Process WAV</div>
+      <div class="key-item"><kbd>F5</kbd> Refresh</div>
+      <div class="key-item"><kbd>?</kbd> Help</div>
+      <div class="key-item key-quit"><kbd>Q</kbd> Quit</div>
+    </footer>
+  </div>
+
+  <!-- Help Modal -->
+  <div class="modal-backdrop" id="help-modal" aria-hidden="true">
+    <div class="modal-card">
+      <h2>Keyboard Shortcuts</h2>
+      <div class="shortcut-grid">
+        <div><kbd>R</kbd></div><div>Start recording a lesson</div>
+        <div><kbd>P</kbd> / <kbd>Space</kbd></div><div>Pause or resume recording</div>
+        <div><kbd>S</kbd></div><div>Stop recording &amp; run Whisper + Ollama AI</div>
+        <div><kbd>N</kbd></div><div>Focus Quick Note input (<kbd>Enter</kbd> saves)</div>
+        <div><kbd>E</kbd></div><div>Edit Subject &amp; Teacher (<kbd>Tab</kbd> switches)</div>
+        <div><kbd>J</kbd> / <kbd>↓</kbd></div><div>Move down in Vault or scroll Preview</div>
+        <div><kbd>K</kbd> / <kbd>↑</kbd></div><div>Move up in Vault or scroll Preview</div>
+        <div><kbd>Tab</kbd></div><div>Switch focus between Vault List &amp; Preview</div>
+        <div><kbd>O</kbd></div><div>Transcribe &amp; analyze selected WAV file</div>
+        <div><kbd>F5</kbd></div><div>Refresh Obsidian Vault</div>
+        <div><kbd>Esc</kbd></div><div>Unfocus input / close modal</div>
+        <div><kbd>Q</kbd></div><div>Quit School Notes</div>
+      </div>
+      <div class="modal-footer">Press <kbd>Esc</kbd> or <kbd>?</kbd> to close</div>
+    </div>
+  </div>
+
+  <script src="app.js"></script>
+</body>
+</html>
