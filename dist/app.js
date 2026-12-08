@@ -11,6 +11,8 @@ const state = {
   displayBars: new Array(44).fill(0),
   focusPane: "list", // "list" | "preview"
   helpOpen: false,
+  questionsOpen: false,
+  pendingQuestions: [],
 };
 
 const el = (id) => document.getElementById(id);
@@ -41,6 +43,12 @@ function escapeHtml(str) {
     .replaceAll(">", "&gt;");
 }
 
+function formatInlineMd(raw) {
+  return escapeHtml(raw)
+    .replace(/\*\*(.*?)\*\*/g, "<strong>$1</strong>")
+    .replace(/`([^`]+)`/g, "<code>$1</code>");
+}
+
 function renderSimpleMarkdown(md) {
   // Strip YAML frontmatter for clean preview
   let text = md.replace(/^---\n[\s\S]*?\n---\n*/, "");
@@ -52,24 +60,30 @@ function renderSimpleMarkdown(md) {
     const line = raw.trimEnd();
     if (line.startsWith("# ")) {
       if (inList) { html += "</ul>"; inList = false; }
-      html += `<h1>${escapeHtml(line.slice(2))}</h1>`;
+      html += `<h1>${formatInlineMd(line.slice(2))}</h1>`;
     } else if (line.startsWith("## ")) {
       if (inList) { html += "</ul>"; inList = false; }
-      html += `<h2>${escapeHtml(line.slice(3))}</h2>`;
+      html += `<h2>${formatInlineMd(line.slice(3))}</h2>`;
+    } else if (line.startsWith("### ")) {
+      if (inList) { html += "</ul>"; inList = false; }
+      html += `<h3>${formatInlineMd(line.slice(4))}</h3>`;
+    } else if (line.trim() === "---") {
+      if (inList) { html += "</ul>"; inList = false; }
+      html += "<hr />";
     } else if (line.startsWith("> ")) {
       if (inList) { html += "</ul>"; inList = false; }
-      const bq = escapeHtml(line.slice(2)).replace(/\*\*(.*?)\*\*/g, "<strong>$1</strong>");
-      html += `<blockquote>${bq}</blockquote>`;
+      const inner = line.slice(2).replace(/^\[![a-zA-Z]+\]-?\s*/, "");
+      if (inner.trim()) {
+        html += `<blockquote>${formatInlineMd(inner)}</blockquote>`;
+      }
     } else if (line.startsWith("- ")) {
       if (!inList) { html += "<ul>"; inList = true; }
-      const item = escapeHtml(line.slice(2)).replace(/\*\*(.*?)\*\*/g, "<strong>$1</strong>");
-      html += `<li>${item}</li>`;
+      html += `<li>${formatInlineMd(line.slice(2))}</li>`;
     } else if (line.trim() === "") {
       if (inList) { html += "</ul>"; inList = false; }
     } else {
       if (inList) { html += "</ul>"; inList = false; }
-      const p = escapeHtml(line).replace(/\*\*(.*?)\*\*/g, "<strong>$1</strong>");
-      html += `<p>${p}</p>`;
+      html += `<p>${formatInlineMd(line)}</p>`;
     }
   }
   if (inList) html += "</ul>";
@@ -238,6 +252,10 @@ document.addEventListener("keydown", async (e) => {
   const isTyping = activeTag === "INPUT" || activeTag === "TEXTAREA";
 
   if (e.key === "Escape") {
+    if (state.questionsOpen) {
+      skipQuestions();
+      return;
+    }
     if (state.helpOpen) {
       state.helpOpen = false;
       el("help-modal").classList.remove("open");
@@ -245,6 +263,14 @@ document.addEventListener("keydown", async (e) => {
     }
     if (isTyping) {
       document.activeElement.blur();
+    }
+    return;
+  }
+
+  if (state.questionsOpen) {
+    if (e.key === "Enter" && document.activeElement?.classList.contains("q-input")) {
+      e.preventDefault();
+      submitQuestions();
     }
     return;
   }
@@ -368,8 +394,53 @@ document.addEventListener("keydown", async (e) => {
   }
 });
 
+function openQuestionsModal(questions) {
+  state.pendingQuestions = questions;
+  state.questionsOpen = true;
+  const list = el("questions-list");
+  list.innerHTML = questions
+    .map(
+      (q, i) => `
+      <div class="q-item">
+        <label class="q-label" for="q-input-${i}">${escapeHtml(q)}</label>
+        <input type="text" class="q-input" id="q-input-${i}" data-idx="${i}" placeholder="Type your answer (or leave blank)..." />
+      </div>`
+    )
+    .join("");
+  el("questions-modal").classList.add("open");
+  const first = list.querySelector(".q-input");
+  if (first) first.focus();
+}
+
+async function submitQuestions() {
+  const inputs = [...document.querySelectorAll(".q-input")];
+  const answers = state.pendingQuestions.map((q, i) => ({
+    question: q,
+    answer: inputs[i]?.value.trim() || "",
+  }));
+  state.questionsOpen = false;
+  el("questions-modal").classList.remove("open");
+  try {
+    addLog("Refining Obsidian note with your answers...");
+    await invoke("submit_ai_clarifications", { answers });
+  } catch (err) {
+    addLog(`Clarification error: ${err}`);
+  }
+}
+
+async function skipQuestions() {
+  state.questionsOpen = false;
+  el("questions-modal").classList.remove("open");
+  try {
+    await invoke("dismiss_ai_clarifications");
+  } catch (_) {}
+}
+
 async function init() {
   startWaveformLoop();
+
+  el("questions-submit")?.addEventListener("click", submitQuestions);
+  el("questions-skip")?.addEventListener("click", skipQuestions);
 
   setInterval(() => {
     el("clock").textContent = new Date().toTimeString().slice(0, 8);
@@ -406,6 +477,14 @@ async function init() {
     if (p.log) addLog(p.log);
     if (p.done && !p.error) {
       await refreshVault(true);
+    }
+  });
+
+  await listen("pipeline:questions", (event) => {
+    const qs = event.payload?.questions || [];
+    if (qs.length > 0) {
+      addLog(`AI asked ${qs.length} clarification question(s).`);
+      openQuestionsModal(qs);
     }
   });
 }

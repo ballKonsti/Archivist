@@ -150,6 +150,22 @@
     </div>
   </div>
 
+  <!-- AI Clarification Questions Modal -->
+  <div class="modal-backdrop" id="questions-modal" aria-hidden="true">
+    <div class="modal-card modal-questions">
+      <div class="q-header">
+        <span class="q-badge">AI CLARIFICATION</span>
+        <h2>Quick Question About This Lesson</h2>
+      </div>
+      <p class="q-sub">The AI wasn't 100% sure about a few terms in the transcript. Answer what you know to refine your note, or press <kbd>Esc</kbd> to skip.</p>
+      <div class="q-list" id="questions-list"></div>
+      <div class="q-actions">
+        <button type="button" class="btn-ghost" id="questions-skip">Skip (<kbd>Esc</kbd>)</button>
+        <button type="button" class="btn-primary" id="questions-submit">Refine Note (<kbd>Enter</kbd>)</button>
+      </div>
+    </div>
+  </div>
+
   <script src="app.js"></script>
 </body>
 </html>

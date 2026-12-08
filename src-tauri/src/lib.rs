@@ -8,13 +8,13 @@ use chrono::{DateTime, Local};
 use config::{load_config, Config};
 use obsidian::{ensure_vault_initialized, write_obsidian_note};
 use recorder::{ActiveRecorder, QuickNote};
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 use std::time::Instant;
 use tauri::{AppHandle, Emitter, State};
-use transcriber::{ensure_ggml_model, format_ts, transcribe_audio_sync};
+use transcriber::{ensure_ggml_model, format_ts, transcribe_audio_sync, TranscriptionResult};
 
 #[derive(Debug, Clone, PartialEq, Serialize)]
 #[serde(rename_all = "lowercase")]
@@ -25,6 +25,17 @@ pub enum AppRecState {
     Processing,
 }
 
+pub struct PendingClarification {
+    pub note_path: PathBuf,
+    pub audio_path: Option<PathBuf>,
+    pub transcription: TranscriptionResult,
+    pub subject: String,
+    pub teacher: String,
+    pub quick_notes: Vec<QuickNote>,
+    pub recorded_at: DateTime<Local>,
+    pub questions: Vec<String>,
+}
+
 pub struct SharedState {
     pub cfg: Config,
     pub rec_state: AppRecState,
@@ -32,6 +43,7 @@ pub struct SharedState {
     pub elapsed_sec: f64,
     pub last_tick: Instant,
     pub recorded_at: Option<DateTime<Local>>,
+    pub pending_clarification: Option<PendingClarification>,
 }
 
 pub struct AppState(pub Arc<Mutex<SharedState>>);
@@ -52,6 +64,18 @@ struct PipelinePayload {
     done: bool,
     note_path: Option<String>,
     error: Option<String>,
+}
+
+#[derive(Clone, Serialize)]
+struct QuestionsPayload {
+    note_path: String,
+    questions: Vec<String>,
+}
+
+#[derive(Deserialize)]
+struct ClarificationAnswer {
+    question: String,
+    answer: String,
 }
 
 #[derive(Clone, Serialize)]
@@ -205,12 +229,24 @@ async fn run_pipeline(
         let audio_clone = audio_path.clone();
         let threads = cfg.cpu_threads;
         let lang = cfg.language.clone();
+        let initial_prompt = if teacher.trim().is_empty() {
+            format!("Subject: {subject}. Clear punctuation and technical terms.")
+        } else {
+            format!("Subject: {subject}. Teacher: {teacher}. Clear punctuation and technical terms.")
+        };
 
         let transcription = tokio::task::spawn_blocking(move || {
-            transcribe_audio_sync(&audio_clone, &model_path, threads, &lang, move |pct, msg| {
-                let mapped = 25.0 + (pct as f64 / 100.0) * 45.0;
-                emit_pipeline(&app_tx, &format!("Step 2/4: {msg}"), mapped, None);
-            })
+            transcribe_audio_sync(
+                &audio_clone,
+                &model_path,
+                threads,
+                &lang,
+                &initial_prompt,
+                move |pct, msg| {
+                    let mapped = 25.0 + (pct as f64 / 100.0) * 45.0;
+                    emit_pipeline(&app_tx, &format!("Step 2/4: {msg}"), mapped, None);
+                },
+            )
         })
         .await
         .map_err(|e| e.to_string())??;
@@ -244,6 +280,7 @@ async fn run_pipeline(
             &cfg.ollama_url,
             &cfg.ollama_model,
             &extra_context,
+            &[],
             move |msg| {
                 emit_pipeline(&app_ai, &format!("Step 3/4: {msg}"), 85.0, Some(msg));
             },
@@ -258,7 +295,7 @@ async fn run_pipeline(
         );
 
         let saved_audio = if cfg.keep_audio {
-            Some(audio_path.as_path())
+            Some(audio_path.clone())
         } else {
             None
         };
@@ -268,13 +305,37 @@ async fn run_pipeline(
             &transcription,
             &subject,
             &teacher,
-            saved_audio,
+            saved_audio.as_deref(),
             &quick_notes,
             recorded_at,
+            None,
         )?;
 
         if !cfg.keep_audio {
             let _ = fs::remove_file(&audio_path);
+        }
+
+        if !analysis.questions.is_empty() {
+            let questions = analysis.questions.clone();
+            let mut guard = shared.lock().unwrap();
+            guard.pending_clarification = Some(PendingClarification {
+                note_path: note_path.clone(),
+                audio_path: saved_audio,
+                transcription,
+                subject: subject.clone(),
+                teacher: teacher.clone(),
+                quick_notes,
+                recorded_at,
+                questions: questions.clone(),
+            });
+            drop(guard);
+            let _ = app.emit(
+                "pipeline:questions",
+                QuestionsPayload {
+                    note_path: note_path.to_string_lossy().to_string(),
+                    questions,
+                },
+            );
         }
 
         Ok(note_path)
@@ -424,6 +485,97 @@ async fn process_audio_file(
 }
 
 #[tauri::command]
+async fn submit_ai_clarifications(
+    app: AppHandle,
+    state: State<'_, AppState>,
+    answers: Vec<ClarificationAnswer>,
+) -> Result<String, String> {
+    let (pending, cfg) = {
+        let mut guard = state.0.lock().unwrap();
+        let pending = guard
+            .pending_clarification
+            .take()
+            .ok_or("No pending AI questions.")?;
+        guard.rec_state = AppRecState::Processing;
+        (pending, guard.cfg.clone())
+    };
+
+    let pairs: Vec<(String, String)> = answers
+        .into_iter()
+        .filter(|a| !a.answer.trim().is_empty())
+        .map(|a| (a.question, a.answer.trim().to_string()))
+        .collect();
+
+    if pairs.is_empty() {
+        state.0.lock().unwrap().rec_state = AppRecState::Idle;
+        return Ok(pending.note_path.to_string_lossy().to_string());
+    }
+
+    emit_pipeline(
+        &app,
+        "Step 3/4: Refining note with your answers...",
+        80.0,
+        Some("Refining Markdown with your clarifications...".into()),
+    );
+
+    let extra_context = pending
+        .quick_notes
+        .iter()
+        .map(|n| format!("[{}] {}", format_ts(n.timestamp_sec), n.text))
+        .collect::<Vec<_>>()
+        .join("\n");
+
+    let app_ai = app.clone();
+    let res = analyzer::analyze_transcript(
+        &pending.transcription.full_text,
+        &pending.subject,
+        &pending.transcription.language,
+        &cfg.ollama_url,
+        &cfg.ollama_model,
+        &extra_context,
+        &pairs,
+        move |msg| {
+            emit_pipeline(&app_ai, &format!("Step 3/4: {msg}"), 88.0, Some(msg));
+        },
+    )
+    .await;
+
+    state.0.lock().unwrap().rec_state = AppRecState::Idle;
+
+    let analysis = res?;
+    let updated_path = write_obsidian_note(
+        &cfg,
+        &analysis,
+        &pending.transcription,
+        &pending.subject,
+        &pending.teacher,
+        pending.audio_path.as_deref(),
+        &pending.quick_notes,
+        pending.recorded_at,
+        Some(&pending.note_path),
+    )?;
+
+    let np = updated_path.to_string_lossy().to_string();
+    let _ = app.emit(
+        "pipeline:update",
+        PipelinePayload {
+            stage: "Done! Refined note saved.".into(),
+            progress: 100.0,
+            log: Some(format!("Updated Obsidian note with clarifications: {np}")),
+            done: true,
+            note_path: Some(np.clone()),
+            error: None,
+        },
+    );
+    Ok(np)
+}
+
+#[tauri::command]
+fn dismiss_ai_clarifications(state: State<'_, AppState>) {
+    state.0.lock().unwrap().pending_clarification = None;
+}
+
+#[tauri::command]
 fn quit_app(app: AppHandle, state: State<'_, AppState>) {
     {
         let mut guard = state.0.lock().unwrap();
@@ -447,6 +599,7 @@ pub fn run() {
         elapsed_sec: 0.0,
         last_tick: Instant::now(),
         recorded_at: None,
+        pending_clarification: None,
     }));
 
     let shared_for_tick = shared.clone();
@@ -496,6 +649,8 @@ pub fn run() {
             toggle_pause,
             stop_and_analyze,
             process_audio_file,
+            submit_ai_clarifications,
+            dismiss_ai_clarifications,
             quit_app,
         ])
         .run(tauri::generate_context!())

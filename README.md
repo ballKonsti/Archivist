@@ -34,8 +34,8 @@ Record classes, drop timestamped quick notes, transcribe speech with `whisper-rs
 </div>
 
 1. **Capture (`recorder.rs`)** — Records 16 kHz mono WAV audio via `arecord` while computing real-time RMS levels for the live canvas waveform. Press <kbd>N</kbd> at any moment to drop timestamped quick notes.
-2. **Transcribe (`transcriber.rs`)** — Runs native Rust `whisper-rs` (`ggml-small.bin` by default, auto-downloaded on first run) across your CPU threads to produce a timestamped transcript.
-3. **AI Synthesis (`analyzer.rs`)** — Automatically ensures `ollama serve` is running locally and synthesizes a clean, structured lesson note with `qwen2.5:1.5b` (using map-reduce chunking for long lectures).
+2. **Transcribe (`transcriber.rs`)** — Runs native Rust `whisper-rs` (`ggml-small.bin` by default, auto-downloaded on first run) with Beam Search (`beam_size = 2`), subject-aware `initial_prompt`, and automatic language detection to produce a clean, timestamped transcript.
+3. **AI Synthesis & Clarification (`analyzer.rs`)** — Automatically ensures `ollama serve` is running locally and synthesizes clean Obsidian Markdown (`> [!summary]` callouts, key concepts, review Q&A) with `qwen2.5:1.5b`. If anything in the transcript is ambiguous or garbled, **Archivist asks you back** in an interactive modal and refines the note with your answers.
 4. **Archive (`obsidian.rs`)** — Writes the final `.md` note with YAML frontmatter, quick notes, and linked WAV audio directly into your Obsidian vault (`~/Obsidian/School/Lessons` by default) and refreshes the built-in Markdown previewer.
 
 ---

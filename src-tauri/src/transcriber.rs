@@ -155,6 +155,7 @@ pub fn transcribe_audio_sync<F>(
     model_path: &Path,
     cpu_threads: i32,
     language: &str,
+    initial_prompt: &str,
     mut on_progress: F,
 ) -> Result<TranscriptionResult, String>
 where
@@ -177,12 +178,22 @@ where
         .create_state()
         .map_err(|e| format!("Failed to create Whisper state: {e}"))?;
 
-    let mut params = FullParams::new(SamplingStrategy::Greedy { best_of: 1 });
+    let mut params = FullParams::new(SamplingStrategy::BeamSearch {
+        beam_size: 2,
+        patience: -1.0,
+    });
     params.set_n_threads(cpu_threads.max(1));
+    params.set_temperature(0.0);
+    params.set_suppress_blank(true);
+    params.set_suppress_nst(true);
     params.set_print_special(false);
     params.set_print_progress(false);
     params.set_print_realtime(false);
     params.set_print_timestamps(false);
+
+    if !initial_prompt.trim().is_empty() {
+        params.set_initial_prompt(initial_prompt.trim());
+    }
 
     let lang_opt = if language.is_empty() || language == "auto" {
         None
@@ -206,12 +217,22 @@ where
         let Some(seg) = state.get_segment(i) else {
             continue;
         };
-        let text = seg
+        let raw = seg
             .to_str_lossy()
             .map_err(|e| e.to_string())?
             .trim()
             .to_string();
-        if text.is_empty() {
+        let cleaned = raw
+            .split_whitespace()
+            .collect::<Vec<_>>()
+            .join(" ");
+        let upper = cleaned.to_uppercase();
+        if cleaned.is_empty()
+            || upper == "[BLANK_AUDIO]"
+            || upper == "[MUSIC]"
+            || upper == "[APPLAUSE]"
+            || upper == "(INAUDIBLE)"
+        {
             continue;
         }
         let t0 = seg.start_timestamp() as f64 / 100.0;
@@ -219,15 +240,17 @@ where
         segments.push(TranscriptSegment {
             start: t0,
             end: t1,
-            text,
+            text: cleaned,
         });
     }
 
     let detected_lang = if let Some(l) = lang_opt {
         l.to_string()
     } else {
-        // Fallback to "de" or "auto" if not explicitly set
-        "auto".to_string()
+        let lang_id = state.full_lang_id_from_state();
+        whisper_rs::get_lang_str(lang_id)
+            .unwrap_or("auto")
+            .to_string()
     };
 
     let full_text = segments

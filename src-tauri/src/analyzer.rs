@@ -9,6 +9,7 @@ const MAX_SINGLE_PASS_CHARS: usize = 18_000;
 pub struct LessonAnalysis {
     pub title: String,
     pub markdown_body: String,
+    pub questions: Vec<String>,
 }
 
 #[derive(Deserialize)]
@@ -145,7 +146,7 @@ async fn ollama_generate(
         stream: false,
         options: GenerateOptions {
             num_ctx: 8192,
-            temperature: 0.3,
+            temperature: 0.2,
         },
     };
 
@@ -192,10 +193,41 @@ fn chunk_text(text: &str, max_chars: usize) -> Vec<String> {
     chunks
 }
 
-fn extract_title_and_body(raw: &str, subject: &str) -> LessonAnalysis {
-    let mut lines = raw.lines();
+fn strip_code_fences(raw: &str) -> String {
+    let trimmed = raw.trim();
+    if let Some(rest) = trimmed.strip_prefix("```markdown").or_else(|| trimmed.strip_prefix("```md")).or_else(|| trimmed.strip_prefix("```")) {
+        if let Some(inner) = rest.strip_suffix("```") {
+            return inner.trim().to_string();
+        }
+    }
+    trimmed.to_string()
+}
+
+fn clean_markdown(md: &str) -> String {
+    let mut out: Vec<String> = Vec::new();
+    let mut blank_run = 0usize;
+    for line in md.lines() {
+        let trimmed_end = line.trim_end();
+        if trimmed_end.is_empty() {
+            blank_run += 1;
+            if blank_run <= 1 {
+                out.push(String::new());
+            }
+        } else {
+            blank_run = 0;
+            out.push(trimmed_end.to_string());
+        }
+    }
+    out.join("\n").trim().to_string()
+}
+
+fn extract_title_and_body(raw: &str, subject: &str, allow_questions: bool) -> LessonAnalysis {
+    let unfenced = strip_code_fences(raw);
+    let mut lines = unfenced.lines();
     let mut title = format!("{subject} Lesson");
     let mut body_lines: Vec<&str> = Vec::new();
+    let mut questions: Vec<String> = Vec::new();
+    let mut in_questions = false;
 
     if let Some(first) = lines.next() {
         let trimmed = first.trim();
@@ -211,11 +243,37 @@ fn extract_title_and_body(raw: &str, subject: &str) -> LessonAnalysis {
             body_lines.push(first);
         }
     }
-    body_lines.extend(lines);
-    let markdown_body = body_lines.join("\n").trim_start_matches('\n').to_string();
+
+    for line in lines {
+        let t = line.trim();
+        if t.to_uppercase().starts_with("QUESTIONS:") {
+            in_questions = true;
+            let inline = t.split_once(':').map(|(_, r)| r.trim()).unwrap_or("");
+            if allow_questions && !inline.is_empty() && !inline.eq_ignore_ascii_case("NONE") {
+                questions.push(inline.trim_start_matches(['-', '*', ' ']).to_string());
+            }
+            continue;
+        }
+        if in_questions {
+            if !allow_questions || t.is_empty() || t.eq_ignore_ascii_case("NONE") {
+                continue;
+            }
+            let q = t
+                .trim_start_matches(|c: char| c == '-' || c == '*' || c.is_ascii_digit() || c == '.' || c == ' ')
+                .trim();
+            if !q.is_empty() && !q.eq_ignore_ascii_case("NONE") && questions.len() < 3 {
+                questions.push(q.to_string());
+            }
+        } else {
+            body_lines.push(line);
+        }
+    }
+
+    let markdown_body = clean_markdown(&body_lines.join("\n"));
     LessonAnalysis {
         title,
         markdown_body,
+        questions,
     }
 }
 
@@ -226,6 +284,7 @@ pub async fn analyze_transcript<F>(
     base_url: &str,
     model: &str,
     quick_notes_text: &str,
+    clarifications: &[(String, String)],
     mut on_status: F,
 ) -> Result<LessonAnalysis, String>
 where
@@ -244,11 +303,10 @@ where
     };
 
     let system_prompt = format!(
-        "You are an expert student assistant. Write all output in {lang_hint}. \
-        Your job is to analyze a raw classroom audio transcript, figure out clearly what the teacher explained, \
-        and produce clean, well-structured Obsidian Markdown study notes. \
-        Be accurate to what the teacher actually said, fix speech-to-text typos, and add helpful extra study notes \
-        (definitions, examples, or review questions) to make the notes great for studying."
+        "You are an expert student note-taker. Write all output in {lang_hint}. \
+        Transform raw classroom speech-to-text transcripts into crisp, clean Obsidian Markdown study notes. \
+        Fix speech-to-text typos, use clean formatting (Obsidian callouts, bold key terms, concise bullet points, inline code/formulas), \
+        and never wrap the entire output in markdown code fences."
     );
 
     let working_text = if transcript_text.len() > MAX_SINGLE_PASS_CHARS {
@@ -278,19 +336,40 @@ where
         format!("\n\nStudent's quick notes taken during class:\n{quick_notes_text}\n")
     };
 
+    let clarif_block = if clarifications.is_empty() {
+        String::new()
+    } else {
+        let items = clarifications
+            .iter()
+            .map(|(q, a)| format!("- Q: {q}\n  A (from student): {a}"))
+            .collect::<Vec<_>>()
+            .join("\n");
+        format!("\n\nStudent's clarifications for unclear parts:\n{items}\n")
+    };
+
+    let ask_instruction = if clarifications.is_empty() {
+        "At the very end, ONLY if there are genuinely unclear, garbled speech-to-text words, unknown acronyms, or ambiguous references you want to ask the student about, add:\n\
+        QUESTIONS:\n\
+        - <short specific question 1>\n\
+        (Max 3 questions. If everything is clear, write `QUESTIONS: NONE`.)"
+    } else {
+        "Incorporate the student's clarifications accurately into the notes. End with `QUESTIONS: NONE`."
+    };
+
     let final_prompt = format!(
-        "Subject: {subject}\nLanguage: {lang_hint}{notes_block}\n\
-        Based on the lesson transcript below, output ONLY clean Markdown starting with a first line:\n\
+        "Subject: {subject}\nLanguage: {lang_hint}{notes_block}{clarif_block}\n\
+        Output ONLY clean Obsidian Markdown (no surrounding ```markdown code block) starting with a first line:\n\
         TITLE: <short, specific topic title (max 8 words)>\n\n\
-        Then include these exact sections (translate headings to match the lesson language if German):\n\
-        ## Summary\n(3-5 sentences summarizing what the lesson was about)\n\n\
-        ## What the Teacher Explained (Key Points)\n(Clear bullet points and sub-bullets of the main concepts, facts, and examples the teacher taught)\n\n\
-        ## Homework, Deadlines & Tasks\n(Any homework, exams, dates, or instructions mentioned; if none were mentioned, write 'None mentioned')\n\n\
-        ## Study Notes & Extra Explanations\n(Helpful extra study notes, key definitions, and 2-3 short review questions with answers to help study this topic)\n\n\
+        Then include these clean sections (translate headings to match the lesson language if German):\n\
+        > [!summary] Overview\n> (2-4 concise sentences summarizing the lesson)\n\n\
+        ## Key Concepts\n- **Term / Concept:** Clear explanation with sub-bullets if needed\n\n\
+        ## Homework & Deadlines\n- (Any homework, exams, or dates; if none, write `- None mentioned`)\n\n\
+        ## Study & Review\n- Helpful definitions, examples, and 2-3 short review questions with answers\n\n\
+        {ask_instruction}\n\n\
         Lesson content:\n{working_text}"
     );
 
     on_status(format!("Generating Obsidian notes with {model}..."));
     let raw = ollama_generate(&client, base_url, model, &system_prompt, &final_prompt).await?;
-    Ok(extract_title_and_body(&raw, subject))
+    Ok(extract_title_and_body(&raw, subject, clarifications.is_empty()))
 }

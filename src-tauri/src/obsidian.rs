@@ -70,24 +70,31 @@ pub fn write_obsidian_note(
     audio_path: Option<&Path>,
     quick_notes: &[QuickNote],
     recorded_at: DateTime<Local>,
+    existing_path: Option<&Path>,
 ) -> Result<PathBuf, String> {
     ensure_vault_initialized(cfg)?;
 
-    let subject_folder = slugify(subject, 30);
-    let target_dir = cfg.lessons_dir().join(subject_folder);
-    fs::create_dir_all(&target_dir).map_err(|e| e.to_string())?;
-
     let date_str = recorded_at.format("%Y-%m-%d").to_string();
     let time_str = recorded_at.format("%H:%M").to_string();
-    let title_slug = slugify(&analysis.title, 45);
-    let base_name = format!("{date_str}_{title_slug}");
-    let mut note_path = target_dir.join(format!("{base_name}.md"));
 
-    let mut counter = 2;
-    while note_path.exists() {
-        note_path = target_dir.join(format!("{base_name}_{counter}.md"));
-        counter += 1;
-    }
+    let note_path = if let Some(ep) = existing_path {
+        ep.to_path_buf()
+    } else {
+        let subject_folder = slugify(subject, 30);
+        let target_dir = cfg.lessons_dir().join(subject_folder);
+        fs::create_dir_all(&target_dir).map_err(|e| e.to_string())?;
+
+        let title_slug = slugify(&analysis.title, 45);
+        let base_name = format!("{date_str}_{title_slug}");
+        let mut path = target_dir.join(format!("{base_name}.md"));
+
+        let mut counter = 2;
+        while path.exists() {
+            path = target_dir.join(format!("{base_name}_{counter}.md"));
+            counter += 1;
+        }
+        path
+    };
 
     let subject_tag = slugify(&subject.to_lowercase(), 25);
     let duration_str = format_duration(transcription.duration_sec);
