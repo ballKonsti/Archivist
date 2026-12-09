@@ -208,38 +208,29 @@ function startWaveformLoop() {
     const h = canvas.height;
     ctx.clearRect(0, 0, w, h);
 
-    const count = state.displayBars.length;
-    const gap = 3 * dpr;
-    const barW = Math.max(3, (w - gap * (count - 1)) / count);
-    const blockH = Math.max(3, Math.floor(3 * dpr));
-    const blockGap = Math.max(2, Math.floor(2 * dpr));
-    const step = blockH + blockGap;
-    const maxBlocks = Math.max(1, Math.floor((h - 4 * dpr) / step));
+    // Center hairline baseline
+    ctx.fillStyle = "#d5d2ca";
+    ctx.fillRect(0, Math.floor(h / 2), w, Math.max(1, Math.floor(dpr)));
 
-    ctx.shadowBlur = 0;
+    const count = state.displayBars.length;
+    const step = w / count;
+    const barW = Math.max(2, Math.floor(2 * dpr));
 
     for (let i = 0; i < count; i++) {
-      state.displayBars[i] += (state.targetBars[i] - state.displayBars[i]) * 0.25;
+      state.displayBars[i] += (state.targetBars[i] - state.displayBars[i]) * 0.24;
       const val = state.displayBars[i];
-      const activeBlocks = Math.max(1, Math.round((val / 100) * maxBlocks));
-      const x = Math.floor(i * (barW + gap));
+      const barH = Math.max(4 * dpr, (val / 100) * (h - 10 * dpr));
+      const x = Math.floor(i * step + (step - barW) / 2);
+      const y = Math.floor((h - barH) / 2);
 
-      for (let b = 0; b < maxBlocks; b++) {
-        const y = Math.floor(h - (b + 1) * step);
-        if (b < activeBlocks) {
-          const ratio = b / maxBlocks;
-          if (state.recState === "recording") {
-            ctx.fillStyle = ratio > 0.78 ? "#e06c75" : ratio > 0.5 ? "#e5c07b" : "#4ade80";
-          } else if (state.recState === "paused") {
-            ctx.fillStyle = "#e5c07b";
-          } else {
-            ctx.fillStyle = "#56b6c2";
-          }
-        } else {
-          ctx.fillStyle = "rgba(96, 114, 132, 0.14)";
-        }
-        ctx.fillRect(x, y, Math.floor(barW), blockH);
+      if (state.recState === "recording") {
+        ctx.fillStyle = val > 62 ? "#fe5b2a" : "#18191b";
+      } else if (state.recState === "paused") {
+        ctx.fillStyle = "#b45309";
+      } else {
+        ctx.fillStyle = "#b8b4aa";
       }
+      ctx.fillRect(x, y, barW, Math.floor(barH));
     }
     requestAnimationFrame(draw);
   }

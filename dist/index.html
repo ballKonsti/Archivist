@@ -3,52 +3,52 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>archivist</title>
+  <title>Archivist</title>
   <link rel="stylesheet" href="styles.css" />
 </head>
 <body>
   <div class="app-shell">
-    <!-- Top Status Strip -->
+    <!-- Top Architectural Nav Strip -->
     <header class="topbar">
       <div class="brand">
         <span class="brand-dot" id="brand-dot"></span>
-        <span class="brand-title">archivist</span>
+        <span class="brand-title">ARCHIVIST</span>
         <span class="brand-pill" id="state-pill">READY</span>
       </div>
       <div class="meta-bar" id="config-summary">
-        loading config...
+        Loading configuration...
       </div>
       <div class="clock" id="clock">00:00:00</div>
     </header>
 
-    <!-- 2x2 TUI Box Grid -->
+    <!-- Unified 2x2 Swiss Grid (1px structural hairlines, no floating cards) -->
     <main class="grid">
-      <!-- Panel 1: Recorder -->
+      <!-- Cell 1: Recorder -->
       <section class="panel panel-rec" id="panel-rec">
         <div class="panel-header">
-          <span class="panel-title"><span class="num">1</span> recorder</span>
-          <span class="kbd-hint">r rec · p pause · s stop</span>
+          <span class="panel-title"><span class="num">//</span> RECORDER</span>
+          <span class="kbd-hint"><kbd>R</kbd> Record · <kbd>P</kbd> Pause · <kbd>S</kbd> Stop</span>
         </div>
 
         <div class="timer-row">
           <div class="timer-block">
-            <span class="col-head">ELAPSED</span>
+            <span class="col-head">DURATION</span>
             <div class="timer" id="rec-timer">00:00</div>
           </div>
           <div class="size-block">
-            <span class="col-head">BUFFER</span>
+            <span class="col-head">WAV BUFFER</span>
             <div class="size-badge" id="rec-size">0.0 MB</div>
           </div>
         </div>
 
         <div class="fields-row">
           <label class="field">
-            <span class="col-head">SUBJECT [e]</span>
-            <input type="text" id="subject-input" value="General" placeholder="Math, SEW, History" />
+            <span class="col-head">SUBJECT <kbd>E</kbd></span>
+            <input type="text" id="subject-input" value="General" placeholder="e.g. Physics, History" />
           </label>
           <label class="field">
             <span class="col-head">TEACHER</span>
-            <input type="text" id="teacher-input" value="" placeholder="optional" />
+            <input type="text" id="teacher-input" value="" placeholder="Optional" />
           </label>
         </div>
 
@@ -57,21 +57,21 @@
         </div>
       </section>
 
-      <!-- Panel 2: AI Pipeline -->
+      <!-- Cell 2: Pipeline -->
       <section class="panel panel-pipe" id="panel-pipe">
         <div class="panel-header">
-          <span class="panel-title"><span class="num">2</span> pipeline</span>
-          <span class="stage-text" id="pipe-stage">idle</span>
+          <span class="panel-title"><span class="num">//</span> PIPELINE</span>
+          <span class="stage-text" id="pipe-stage">Idle</span>
         </div>
 
         <div class="stepper" id="stepper">
-          <div class="step" data-step="1"><span class="dot"></span>audio</div>
+          <div class="step" data-step="1"><span class="dot"></span>Audio</div>
           <div class="step-line"></div>
-          <div class="step" data-step="2"><span class="dot"></span>whisper</div>
+          <div class="step" data-step="2"><span class="dot"></span>Whisper</div>
           <div class="step-line"></div>
-          <div class="step" data-step="3"><span class="dot"></span>ollama</div>
+          <div class="step" data-step="3"><span class="dot"></span>Ollama</div>
           <div class="step-line"></div>
-          <div class="step" data-step="4"><span class="dot"></span>obsidian</div>
+          <div class="step" data-step="4"><span class="dot"></span>Obsidian</div>
         </div>
 
         <div class="progress-track">
@@ -80,60 +80,56 @@
 
         <div class="log-head">
           <span>TIME</span>
-          <span>EVENT</span>
+          <span>LOG</span>
         </div>
         <div class="log-list" id="pipe-log"></div>
       </section>
 
-      <!-- Panel 3: Quick Notes -->
+      <!-- Cell 3: Quick Notes -->
       <section class="panel panel-notes" id="panel-notes">
         <div class="panel-header">
-          <span class="panel-title"><span class="num">3</span> notes</span>
-          <span class="kbd-hint">n note · enter save</span>
+          <span class="panel-title"><span class="num">//</span> CLASS NOTES</span>
+          <span class="kbd-hint"><kbd>N</kbd> Focus · <kbd>Enter</kbd> Save</span>
         </div>
 
-        <div class="log-head">
-          <span>TS</span>
-          <span>NOTE</span>
-        </div>
         <div class="notes-list" id="notes-list">
-          <div class="empty-hint">press [n] to add a timestamped note</div>
+          <div class="empty-hint">Press <kbd>N</kbd> to capture a timestamped note during the lecture.</div>
         </div>
 
         <div class="note-input-wrap">
-          <span class="prompt-char">&gt;</span>
-          <input type="text" id="note-input" placeholder="type quick note and press enter..." />
+          <span class="prompt-char">+</span>
+          <input type="text" id="note-input" placeholder="Write a quick note and press Enter..." />
         </div>
       </section>
 
-      <!-- Panel 4: Obsidian Vault -->
+      <!-- Cell 4: Obsidian Vault -->
       <section class="panel panel-vault" id="panel-vault">
         <div class="panel-header">
-          <span class="panel-title"><span class="num">4</span> vault</span>
-          <span class="kbd-hint">j/k nav · o wav · tab focus</span>
+          <span class="panel-title"><span class="num">//</span> VAULT</span>
+          <span class="kbd-hint"><kbd>J</kbd>/<kbd>K</kbd> Select · <kbd>O</kbd> Transcribe WAV · <kbd>Tab</kbd> Focus</span>
         </div>
 
         <div class="vault-split">
           <div class="vault-list" id="vault-list" tabindex="0"></div>
           <div class="vault-preview" id="vault-preview" tabindex="0">
-            <div class="empty-hint">select a note to preview</div>
+            <div class="empty-hint">Select a note from the index to read.</div>
           </div>
         </div>
       </section>
     </main>
 
-    <!-- Bottom Command Bar -->
+    <!-- Bottom Index Strip -->
     <footer class="keybar">
-      <div class="key-item"><kbd>r</kbd> rec</div>
-      <div class="key-item"><kbd>p</kbd> pause</div>
-      <div class="key-item"><kbd>s</kbd> stop</div>
-      <div class="key-item"><kbd>n</kbd> note</div>
-      <div class="key-item"><kbd>e</kbd> subject</div>
-      <div class="key-item"><kbd>j/k</kbd> nav</div>
-      <div class="key-item"><kbd>o</kbd> process wav</div>
-      <div class="key-item"><kbd>f5</kbd> refresh</div>
-      <div class="key-item"><kbd>?</kbd> help</div>
-      <div class="key-item key-quit"><kbd>q</kbd> quit</div>
+      <div class="key-item"><kbd>R</kbd> Record</div>
+      <div class="key-item"><kbd>P</kbd> Pause</div>
+      <div class="key-item"><kbd>S</kbd> Stop &amp; Analyze</div>
+      <div class="key-item"><kbd>N</kbd> Note</div>
+      <div class="key-item"><kbd>E</kbd> Subject</div>
+      <div class="key-item"><kbd>J</kbd><kbd>K</kbd> Navigate</div>
+      <div class="key-item"><kbd>O</kbd> Process WAV</div>
+      <div class="key-item"><kbd>F5</kbd> Refresh</div>
+      <div class="key-item"><kbd>?</kbd> Shortcuts</div>
+      <div class="key-item key-quit"><kbd>Q</kbd> Quit</div>
     </footer>
   </div>
 
@@ -141,38 +137,38 @@
   <div class="modal-backdrop" id="help-modal" aria-hidden="true">
     <div class="modal-card">
       <div class="modal-title-bar">
-        <span>keybindings</span>
-        <span class="kbd-hint">esc or ? to close</span>
+        <span>// KEYBOARD SHORTCUTS</span>
+        <span class="kbd-hint"><kbd>Esc</kbd> or <kbd>?</kbd></span>
       </div>
       <div class="shortcut-grid">
-        <div><kbd>r</kbd></div><div>Start recording a lesson</div>
-        <div><kbd>p</kbd> / <kbd>space</kbd></div><div>Pause or resume recording</div>
-        <div><kbd>s</kbd></div><div>Stop recording &amp; run Whisper + Ollama</div>
-        <div><kbd>n</kbd></div><div>Focus quick note input (enter saves)</div>
-        <div><kbd>e</kbd></div><div>Edit subject &amp; teacher (tab switches)</div>
-        <div><kbd>j</kbd> / <kbd>↓</kbd></div><div>Move down in vault or scroll preview</div>
-        <div><kbd>k</kbd> / <kbd>↑</kbd></div><div>Move up in vault or scroll preview</div>
-        <div><kbd>tab</kbd></div><div>Switch focus between vault list &amp; preview</div>
-        <div><kbd>o</kbd></div><div>Transcribe &amp; analyze selected .wav file</div>
-        <div><kbd>f5</kbd></div><div>Refresh obsidian vault</div>
-        <div><kbd>esc</kbd></div><div>Unfocus input / close modal</div>
-        <div><kbd>q</kbd></div><div>Quit archivist</div>
+        <div><kbd>R</kbd></div><div>Start recording a lesson</div>
+        <div><kbd>P</kbd> / <kbd>Space</kbd></div><div>Pause or resume recording</div>
+        <div><kbd>S</kbd></div><div>Stop recording &amp; run Whisper + Ollama</div>
+        <div><kbd>N</kbd></div><div>Focus quick note input (<kbd>Enter</kbd> saves)</div>
+        <div><kbd>E</kbd></div><div>Edit subject &amp; teacher (<kbd>Tab</kbd> switches)</div>
+        <div><kbd>J</kbd> / <kbd>↓</kbd></div><div>Move down in vault or scroll preview</div>
+        <div><kbd>K</kbd> / <kbd>↑</kbd></div><div>Move up in vault or scroll preview</div>
+        <div><kbd>Tab</kbd></div><div>Switch focus between vault list &amp; preview</div>
+        <div><kbd>O</kbd></div><div>Transcribe &amp; analyze selected .wav file</div>
+        <div><kbd>F5</kbd></div><div>Refresh Obsidian vault</div>
+        <div><kbd>Esc</kbd></div><div>Unfocus input / close modal</div>
+        <div><kbd>Q</kbd></div><div>Quit Archivist</div>
       </div>
     </div>
   </div>
 
-  <!-- AI Clarification Questions Modal -->
+  <!-- AI Clarification Modal -->
   <div class="modal-backdrop" id="questions-modal" aria-hidden="true">
     <div class="modal-card modal-questions">
       <div class="modal-title-bar">
-        <span>ai clarification</span>
-        <span class="kbd-hint">enter refine · esc skip</span>
+        <span>// CLARIFICATION NEEDED</span>
+        <span class="kbd-hint"><kbd>Enter</kbd> Refine · <kbd>Esc</kbd> Skip</span>
       </div>
-      <p class="q-sub">Unclear terms detected in transcript. Answer to refine the note, or press esc to skip.</p>
+      <p class="q-sub">A few terms in the transcript were ambiguous. Clarify below to refine the Markdown note, or skip.</p>
       <div class="q-list" id="questions-list"></div>
       <div class="q-actions">
-        <button type="button" class="btn-ghost" id="questions-skip">skip [esc]</button>
-        <button type="button" class="btn-primary" id="questions-submit">refine note [enter]</button>
+        <button type="button" class="btn-ghost" id="questions-skip">Skip</button>
+        <button type="button" class="btn-primary" id="questions-submit">Refine Note</button>
       </div>
     </div>
   </div>
