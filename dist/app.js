@@ -209,37 +209,37 @@ function startWaveformLoop() {
     ctx.clearRect(0, 0, w, h);
 
     const count = state.displayBars.length;
-    const gap = 4 * dpr;
-    const barW = Math.max(2, (w - gap * (count - 1)) / count);
+    const gap = 3 * dpr;
+    const barW = Math.max(3, (w - gap * (count - 1)) / count);
+    const blockH = Math.max(3, Math.floor(3 * dpr));
+    const blockGap = Math.max(2, Math.floor(2 * dpr));
+    const step = blockH + blockGap;
+    const maxBlocks = Math.max(1, Math.floor((h - 4 * dpr) / step));
+
+    ctx.shadowBlur = 0;
 
     for (let i = 0; i < count; i++) {
-      state.displayBars[i] += (state.targetBars[i] - state.displayBars[i]) * 0.22;
+      state.displayBars[i] += (state.targetBars[i] - state.displayBars[i]) * 0.25;
       const val = state.displayBars[i];
-      const barH = Math.max(4 * dpr, (val / 100) * (h - 8 * dpr));
-      const x = i * (barW + gap);
-      const y = (h - barH) / 2;
+      const activeBlocks = Math.max(1, Math.round((val / 100) * maxBlocks));
+      const x = Math.floor(i * (barW + gap));
 
-      const grad = ctx.createLinearGradient(0, y, 0, y + barH);
-      if (state.recState === "recording") {
-        grad.addColorStop(0, "#fb7185");
-        grad.addColorStop(0.55, "#f43f5e");
-        grad.addColorStop(1, "#a855f7");
-        ctx.shadowColor = "rgba(244, 63, 94, 0.35)";
-      } else if (state.recState === "paused") {
-        grad.addColorStop(0, "#fbbf24");
-        grad.addColorStop(1, "#d97706");
-        ctx.shadowColor = "rgba(245, 158, 11, 0.25)";
-      } else {
-        grad.addColorStop(0, "#38bdf8");
-        grad.addColorStop(1, "#818cf8");
-        ctx.shadowColor = "rgba(56, 189, 248, 0.25)";
+      for (let b = 0; b < maxBlocks; b++) {
+        const y = Math.floor(h - (b + 1) * step);
+        if (b < activeBlocks) {
+          const ratio = b / maxBlocks;
+          if (state.recState === "recording") {
+            ctx.fillStyle = ratio > 0.78 ? "#e06c75" : ratio > 0.5 ? "#e5c07b" : "#4ade80";
+          } else if (state.recState === "paused") {
+            ctx.fillStyle = "#e5c07b";
+          } else {
+            ctx.fillStyle = "#56b6c2";
+          }
+        } else {
+          ctx.fillStyle = "rgba(96, 114, 132, 0.14)";
+        }
+        ctx.fillRect(x, y, Math.floor(barW), blockH);
       }
-      ctx.shadowBlur = 8 * dpr;
-
-      ctx.fillStyle = grad;
-      ctx.beginPath();
-      ctx.roundRect(x, y, barW, barH, 3 * dpr);
-      ctx.fill();
     }
     requestAnimationFrame(draw);
   }
