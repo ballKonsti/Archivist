@@ -209,12 +209,12 @@ function startWaveformLoop() {
     ctx.clearRect(0, 0, w, h);
 
     // Center hairline baseline
-    ctx.fillStyle = "#d5d2ca";
+    ctx.fillStyle = "rgba(255, 255, 255, 0.08)";
     ctx.fillRect(0, Math.floor(h / 2), w, Math.max(1, Math.floor(dpr)));
 
     const count = state.displayBars.length;
     const step = w / count;
-    const barW = Math.max(2, Math.floor(2 * dpr));
+    const barW = Math.max(2, Math.floor(2.5 * dpr));
 
     for (let i = 0; i < count; i++) {
       state.displayBars[i] += (state.targetBars[i] - state.displayBars[i]) * 0.24;
@@ -224,13 +224,15 @@ function startWaveformLoop() {
       const y = Math.floor((h - barH) / 2);
 
       if (state.recState === "recording") {
-        ctx.fillStyle = val > 62 ? "#fe5b2a" : "#18191b";
+        ctx.fillStyle = "#ff453a";
       } else if (state.recState === "paused") {
-        ctx.fillStyle = "#b45309";
+        ctx.fillStyle = "#ff9f0a";
       } else {
-        ctx.fillStyle = "#b8b4aa";
+        ctx.fillStyle = "rgba(255, 255, 255, 0.22)";
       }
-      ctx.fillRect(x, y, barW, Math.floor(barH));
+      ctx.beginPath();
+      ctx.roundRect(x, y, barW, Math.floor(barH), barW / 2);
+      ctx.fill();
     }
     requestAnimationFrame(draw);
   }
