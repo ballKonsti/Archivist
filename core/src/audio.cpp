@@ -223,6 +223,7 @@ struct AudioRecorder::Impl {
     }
 };
 
+AudioRecorder::AudioRecorder() = default;
 AudioRecorder::~AudioRecorder() = default;
 
 tl::expected<void, std::string> AudioRecorder::start(
@@ -418,6 +419,7 @@ struct AudioPlayer::Impl {
     }
 };
 
+AudioPlayer::AudioPlayer() = default;
 AudioPlayer::~AudioPlayer() = default;
 
 tl::expected<void, std::string> AudioPlayer::play_range(

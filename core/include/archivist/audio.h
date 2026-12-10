@@ -54,7 +54,7 @@ private:
 
 class AudioRecorder {
 public:
-    AudioRecorder() = default;
+    AudioRecorder();
     ~AudioRecorder();
 
     AudioRecorder(const AudioRecorder&) = delete;
@@ -78,7 +78,7 @@ private:
 
 class AudioPlayer {
 public:
-    AudioPlayer() = default;
+    AudioPlayer();
     ~AudioPlayer();
 
     AudioPlayer(const AudioPlayer&) = delete;

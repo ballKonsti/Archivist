@@ -11,7 +11,9 @@ include(CTest)
 find_package(PkgConfig REQUIRED)
 find_package(Threads REQUIRED)
 find_package(OpenSSL REQUIRED)
+find_package(OpenGL REQUIRED)
 pkg_check_modules(SOXR REQUIRED IMPORTED_TARGET soxr)
+pkg_check_modules(SDL3 REQUIRED IMPORTED_TARGET sdl3)
 
 set(ARCHIVIST_WARN_FLAGS
     $<$<CXX_COMPILER_ID:GNU,Clang>:-Wall -Wextra -Wpedantic -Werror=return-type>
@@ -58,7 +60,20 @@ set(WHISPER_BUILD_EXAMPLES OFF CACHE BOOL "" FORCE)
 set(WHISPER_BUILD_SERVER OFF CACHE BOOL "" FORCE)
 set(BUILD_SHARED_LIBS OFF CACHE BOOL "" FORCE)
 
-FetchContent_MakeAvailable(spdlog tl_expected nlohmann_json googletest whisper_cpp)
+FetchContent_Declare(
+    imgui
+    GIT_REPOSITORY https://github.com/ocornut/imgui.git
+    GIT_TAG v1.91.8
+    GIT_SHALLOW TRUE
+)
+FetchContent_Declare(
+    implot
+    GIT_REPOSITORY https://github.com/epezent/implot.git
+    GIT_TAG v0.16
+    GIT_SHALLOW TRUE
+)
+
+FetchContent_MakeAvailable(spdlog tl_expected nlohmann_json googletest whisper_cpp imgui implot)
 
 # Core library: ZERO GUI dependencies
 add_library(archivist_core STATIC
@@ -98,6 +113,41 @@ add_executable(archivist
 )
 target_compile_options(archivist PRIVATE ${ARCHIVIST_WARN_FLAGS})
 target_link_libraries(archivist PRIVATE archivist_core)
+
+# ImGui + ImPlot static library for GUI target only
+add_library(archivist_imgui STATIC
+    ${imgui_SOURCE_DIR}/imgui.cpp
+    ${imgui_SOURCE_DIR}/imgui_draw.cpp
+    ${imgui_SOURCE_DIR}/imgui_tables.cpp
+    ${imgui_SOURCE_DIR}/imgui_widgets.cpp
+    ${imgui_SOURCE_DIR}/backends/imgui_impl_sdl3.cpp
+    ${imgui_SOURCE_DIR}/backends/imgui_impl_opengl3.cpp
+    ${implot_SOURCE_DIR}/implot.cpp
+    ${implot_SOURCE_DIR}/implot_items.cpp
+)
+target_include_directories(archivist_imgui PUBLIC
+    ${imgui_SOURCE_DIR}
+    ${imgui_SOURCE_DIR}/backends
+    ${implot_SOURCE_DIR}
+)
+target_link_libraries(archivist_imgui PUBLIC
+    PkgConfig::SDL3
+    OpenGL::GL
+)
+
+# Native SDL3 + ImGui + ImPlot GUI executable
+add_executable(archivist-gui
+    ui/src/gui_main.cpp
+    ui/src/app_ui.cpp
+)
+target_include_directories(archivist-gui PRIVATE
+    ${CMAKE_CURRENT_SOURCE_DIR}/ui/include
+)
+target_compile_options(archivist-gui PRIVATE ${ARCHIVIST_WARN_FLAGS})
+target_link_libraries(archivist-gui PRIVATE
+    archivist_core
+    archivist_imgui
+)
 
 if(BUILD_TESTING)
     add_executable(archivist_tests
