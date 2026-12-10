@@ -1,7 +1,11 @@
 #include "archivist/archivist_core.h"
 #include "archivist/config.h"
+#include "archivist/notes.h"
+#include "archivist/transcribe.h"
+#include "archivist/vault.h"
 
 #include <memory>
+#include <spdlog/spdlog.h>
 #include <string>
 
 struct ArchivistHandle {
@@ -36,9 +40,9 @@ int archivist_run_headless(
     ArchivistHandle* handle,
     const char* wav_path,
     const char* out_md_path,
-    const char* /*subject*/,
-    const char* /*teacher*/,
-    int /*force_retranscribe*/) {
+    const char* subject,
+    const char* teacher,
+    int force_retranscribe) {
     if (!handle) {
         return 1;
     }
@@ -46,8 +50,54 @@ int archivist_run_headless(
         handle->last_error = "wav_path and out_md_path are required";
         return 2;
     }
-    handle->last_error = "Headless transcription/notes pipeline will be wired in R2/R3";
-    return 3;
+
+    const std::string subj = (subject && *subject) ? subject : "General";
+    const std::string tchr = (teacher && *teacher) ? teacher : "";
+    const std::string prompt = "Subject: " + subj + ".";
+
+    auto tx = archivist::transcribe::transcribe_audio(
+        handle->config,
+        wav_path,
+        prompt,
+        force_retranscribe != 0,
+        [](int pct, const std::string& stage) {
+            spdlog::info("[{}%] {}", pct, stage);
+        });
+    if (!tx) {
+        handle->last_error = tx.error();
+        return 3;
+    }
+
+    auto analysis = archivist::notes::analyze_segments(
+        handle->config,
+        tx->segments,
+        subj,
+        tx->language,
+        {},
+        "",
+        [](const std::string& msg) { spdlog::info("{}", msg); });
+    if (!analysis) {
+        handle->last_error = analysis.error();
+        return 4;
+    }
+
+    auto written = archivist::vault::write_obsidian_note(
+        handle->config,
+        *analysis,
+        *tx,
+        subj,
+        tchr,
+        wav_path,
+        {},
+        {},
+        out_md_path);
+    if (!written) {
+        handle->last_error = written.error();
+        return 5;
+    }
+
+    spdlog::info("Wrote Obsidian note to {}", written->string());
+    return 0;
 }
 
 const char* archivist_last_error(const ArchivistHandle* handle) {

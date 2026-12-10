@@ -65,6 +65,8 @@ add_library(archivist_core STATIC
     core/src/config.cpp
     core/src/audio.cpp
     core/src/transcribe.cpp
+    core/src/notes.cpp
+    core/src/vault.cpp
     core/src/archivist_core.cpp
 )
 target_include_directories(archivist_core PUBLIC
@@ -102,6 +104,10 @@ if(BUILD_TESTING)
         tests/test_config.cpp
         tests/test_audio.cpp
         tests/test_transcribe.cpp
+        tests/test_notes.cpp
+    )
+    target_include_directories(archivist_tests PRIVATE
+        ${CMAKE_CURRENT_SOURCE_DIR}/third_party
     )
     target_compile_options(archivist_tests PRIVATE ${ARCHIVIST_WARN_FLAGS})
     target_link_libraries(archivist_tests PRIVATE
