@@ -108,4 +108,10 @@ using StatusCallback = std::function<void(const std::string& msg)>;
     const std::vector<std::pair<std::string, std::string>>& clarifications,
     const StatusCallback& on_status = nullptr);
 
+[[nodiscard]] std::vector<std::string> extract_candidate_glossary_terms(
+    const Config& cfg,
+    const std::string& subject,
+    const std::string& summary_text,
+    const std::vector<std::string>& existing_terms);
+
 } // namespace archivist::notes

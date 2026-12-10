@@ -1,6 +1,8 @@
 #include "archivist/archivist_core.h"
 #include "archivist/config.h"
+#include "archivist/glossary.h"
 #include "archivist/notes.h"
+#include "archivist/rag.h"
 #include "archivist/transcribe.h"
 #include "archivist/vault.h"
 
@@ -53,7 +55,7 @@ int archivist_run_headless(
 
     const std::string subj = (subject && *subject) ? subject : "General";
     const std::string tchr = (teacher && *teacher) ? teacher : "";
-    const std::string prompt = "Subject: " + subj + ".";
+    const std::string prompt = archivist::glossary::build_whisper_initial_prompt(subj, tchr);
 
     auto tx = archivist::transcribe::transcribe_audio(
         handle->config,
@@ -94,6 +96,27 @@ int archivist_run_headless(
     if (!written) {
         handle->last_error = written.error();
         return 5;
+    }
+
+    auto related = archivist::rag::find_related_and_index(
+        handle->config,
+        *written,
+        analysis->title,
+        analysis->structured.summary);
+    if (!related.empty()) {
+        auto updated = archivist::vault::write_obsidian_note(
+            handle->config,
+            *analysis,
+            *tx,
+            subj,
+            tchr,
+            wav_path,
+            {},
+            related,
+            out_md_path);
+        if (updated) {
+            written = *updated;
+        }
     }
 
     spdlog::info("Wrote Obsidian note to {}", written->string());

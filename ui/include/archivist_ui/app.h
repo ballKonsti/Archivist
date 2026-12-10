@@ -3,6 +3,7 @@
 #include "archivist/audio.h"
 #include "archivist/config.h"
 #include "archivist/notes.h"
+#include "archivist/slides.h"
 #include "archivist/transcribe.h"
 #include "archivist/vault.h"
 
@@ -31,6 +32,11 @@ struct ClarificationUiItem {
     std::array<char, 256> answer{};
 };
 
+struct GlossaryCandidateItem {
+    std::string term;
+    bool selected = true;
+};
+
 class ArchivistApp {
 public:
     explicit ArchivistApp(Config cfg);
@@ -47,6 +53,7 @@ private:
     void process_selected_wav();
     void refresh_vault(bool select_first = false);
     void load_selected_preview();
+    void capture_slide();
     void submit_clarifications();
     void add_log(const std::string& msg);
     void run_pipeline_async(
@@ -54,6 +61,7 @@ private:
         std::string subject,
         std::string teacher,
         std::vector<notes::QuickNote> qnotes,
+        std::vector<slides::SlideCapture> slides,
         bool force_retranscribe);
 
     void render_topbar();
@@ -64,6 +72,7 @@ private:
     void render_keybar();
     void render_help_modal();
     void render_clarification_modal();
+    void render_glossary_modal();
     void render_markdown_preview(const std::string& md);
 
     Config cfg_;
@@ -78,8 +87,10 @@ private:
     bool focus_subject_input_ = false;
     bool help_open_ = false;
     bool clarification_open_ = false;
+    bool glossary_open_ = false;
 
     std::vector<notes::QuickNote> quick_notes_;
+    std::vector<slides::SlideCapture> captured_slides_;
     std::array<double, 64> wave_bars_{};
     double last_wave_sample_time_ = 0.0;
     bool clip_hold_ = false;
@@ -106,7 +117,9 @@ private:
     std::string pending_subject_;
     std::string pending_teacher_;
     std::vector<notes::QuickNote> pending_qnotes_;
+    std::vector<std::string> pending_related_;
     std::vector<ClarificationUiItem> pending_questions_;
+    std::vector<GlossaryCandidateItem> pending_glossary_terms_;
 
     std::jthread worker_;
 };

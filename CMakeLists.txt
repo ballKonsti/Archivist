@@ -14,6 +14,7 @@ find_package(OpenSSL REQUIRED)
 find_package(OpenGL REQUIRED)
 pkg_check_modules(SOXR REQUIRED IMPORTED_TARGET soxr)
 pkg_check_modules(SDL3 REQUIRED IMPORTED_TARGET sdl3)
+pkg_check_modules(SQLITE3 REQUIRED IMPORTED_TARGET sqlite3)
 
 set(ARCHIVIST_WARN_FLAGS
     $<$<CXX_COMPILER_ID:GNU,Clang>:-Wall -Wextra -Wpedantic -Werror=return-type>
@@ -82,7 +83,15 @@ add_library(archivist_core STATIC
     core/src/transcribe.cpp
     core/src/notes.cpp
     core/src/vault.cpp
+    core/src/glossary.cpp
+    core/src/rag.cpp
+    core/src/slides.cpp
     core/src/archivist_core.cpp
+    third_party/sqlite-vec.c
+)
+set_source_files_properties(third_party/sqlite-vec.c PROPERTIES
+    COMPILE_DEFINITIONS "SQLITE_CORE=1;SQLITE_VEC_STATIC=1"
+    COMPILE_OPTIONS "$<$<C_COMPILER_ID:GNU,Clang>:-Wno-unused-parameter;-Wno-sign-compare;-Wno-unused-function>"
 )
 target_include_directories(archivist_core PUBLIC
     ${CMAKE_CURRENT_SOURCE_DIR}/core/include
@@ -94,12 +103,15 @@ target_compile_definitions(archivist_core PUBLIC
     ARCHIVIST_VERSION="${PROJECT_VERSION}"
     CPPHTTPLIB_OPENSSL_SUPPORT
 )
-target_compile_options(archivist_core PRIVATE ${ARCHIVIST_WARN_FLAGS})
+target_compile_options(archivist_core PRIVATE
+    $<$<COMPILE_LANGUAGE:CXX>:${ARCHIVIST_WARN_FLAGS}>
+)
 target_link_libraries(archivist_core PUBLIC
     spdlog::spdlog
     tl::expected
     nlohmann_json::nlohmann_json
     PkgConfig::SOXR
+    PkgConfig::SQLITE3
     OpenSSL::SSL
     OpenSSL::Crypto
     whisper
@@ -155,6 +167,7 @@ if(BUILD_TESTING)
         tests/test_audio.cpp
         tests/test_transcribe.cpp
         tests/test_notes.cpp
+        tests/test_context.cpp
     )
     target_include_directories(archivist_tests PRIVATE
         ${CMAKE_CURRENT_SOURCE_DIR}/third_party

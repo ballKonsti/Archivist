@@ -1,5 +1,8 @@
 #include "archivist_ui/app.h"
 
+#include "archivist/glossary.h"
+#include "archivist/rag.h"
+
 #include <algorithm>
 #include <chrono>
 #include <cstdio>
@@ -139,6 +142,7 @@ void ArchivistApp::start_recording() {
         return;
     }
     quick_notes_.clear();
+    captured_slides_.clear();
     const std::string subj(subject_buf_.data());
     const auto tmp_wav = std::filesystem::temp_directory_path() / ("archivist_rec_" + timestamp_slug() + ".wav");
     auto res = recorder_.start(tmp_wav, cfg_.input_device, !cfg_.loopback_device.empty());
@@ -192,7 +196,18 @@ void ArchivistApp::stop_and_analyze() {
     }
 
     rec_state_ = RecState::Processing;
-    run_pipeline_async(final_wav, subj, tchr, quick_notes_, false);
+    run_pipeline_async(final_wav, subj, tchr, quick_notes_, captured_slides_, false);
+}
+
+void ArchivistApp::capture_slide() {
+    const double elapsed = recorder_.metrics().elapsed_sec;
+    auto res = slides::capture_slide_screenshot(cfg_, elapsed, captured_slides_.size() + 1);
+    if (!res) {
+        add_log("Slide capture error: " + res.error());
+        return;
+    }
+    captured_slides_.push_back(*res);
+    add_log("Captured slide " + res->filename + " @ " + transcribe::format_ts(elapsed));
 }
 
 void ArchivistApp::process_selected_wav() {
@@ -211,7 +226,7 @@ void ArchivistApp::process_selected_wav() {
     const std::string subj = std::string(subject_buf_.data()).empty() ? "General" : subject_buf_.data();
     const std::string tchr(teacher_buf_.data());
     rec_state_ = RecState::Processing;
-    run_pipeline_async(item.path, subj, tchr, {}, false);
+    run_pipeline_async(item.path, subj, tchr, {}, {}, false);
 }
 
 void ArchivistApp::run_pipeline_async(
@@ -219,6 +234,7 @@ void ArchivistApp::run_pipeline_async(
     std::string subject,
     std::string teacher,
     std::vector<notes::QuickNote> qnotes,
+    std::vector<slides::SlideCapture> slides,
     bool force_retranscribe) {
     if (worker_.joinable()) {
         worker_.request_stop();
@@ -227,7 +243,7 @@ void ArchivistApp::run_pipeline_async(
 
     worker_ = std::jthread([this, audio_path = std::move(audio_path), subject = std::move(subject),
                             teacher = std::move(teacher), qnotes = std::move(qnotes),
-                            force_retranscribe](std::stop_token) {
+                            slides = std::move(slides), force_retranscribe](std::stop_token) {
         {
             std::lock_guard lock(pipe_mu_);
             pipe_step_ = 2;
@@ -235,7 +251,7 @@ void ArchivistApp::run_pipeline_async(
             pipe_stage_ = "Step 2/4: Transcribing with Whisper...";
         }
 
-        const std::string prompt = "Subject: " + subject + ".";
+        const std::string prompt = glossary::build_whisper_initial_prompt(subject, teacher);
         auto tx = transcribe::transcribe_audio(
             cfg_,
             audio_path,
@@ -262,13 +278,14 @@ void ArchivistApp::run_pipeline_async(
             pipe_stage_ = "Step 3/4: Analyzing with " + cfg_.ollama_model + "...";
         }
 
+        const std::string slides_ctx = slides::format_slides_context(slides);
         auto analysis = notes::analyze_segments(
             cfg_,
             tx->segments,
             subject,
             tx->language,
             qnotes,
-            "",
+            slides_ctx,
             [this](const std::string& msg) {
                 std::lock_guard lock(pipe_mu_);
                 pipe_progress_ = 0.84f;
@@ -299,6 +316,19 @@ void ArchivistApp::run_pipeline_async(
             return;
         }
 
+        auto related = rag::find_related_and_index(
+            cfg_, *written, analysis->title, analysis->structured.summary);
+        if (!related.empty()) {
+            auto updated = vault::write_obsidian_note(
+                cfg_, *analysis, *tx, subject, teacher, audio_path, qnotes, related, *written);
+            if (updated) {
+                written = *updated;
+            }
+        }
+
+        auto candidate_terms = notes::extract_candidate_glossary_terms(
+            cfg_, subject, analysis->structured.summary, glossary::load_glossary_terms(subject));
+
         {
             std::lock_guard lock(pipe_mu_);
             pipe_step_ = 5;
@@ -306,6 +336,18 @@ void ArchivistApp::run_pipeline_async(
             pipe_stage_ = "Done! Saved to Obsidian.";
             logs_.push_back(now_hms() + "  Saved " + written->filename().string());
             pending_vault_refresh_ = true;
+            pending_subject_ = subject;
+            pending_related_ = std::move(related);
+
+            if (!candidate_terms.empty()) {
+                pending_glossary_terms_.clear();
+                for (const auto& t : candidate_terms) {
+                    pending_glossary_terms_.push_back(GlossaryCandidateItem{t, true});
+                }
+                if (analysis->questions.empty()) {
+                    glossary_open_ = true;
+                }
+            }
 
             if (!analysis->questions.empty()) {
                 pending_note_path_ = *written;
@@ -370,7 +412,7 @@ void ArchivistApp::submit_clarifications() {
                 pending_teacher_,
                 pending_audio_path_,
                 pending_qnotes_,
-                {},
+                pending_related_,
                 pending_note_path_);
             std::lock_guard lock(pipe_mu_);
             pipe_stage_ = "Done! Refined note saved.";
@@ -393,6 +435,10 @@ void ArchivistApp::handle_shortcuts(bool& should_quit) {
             player_.stop();
             return;
         }
+        if (glossary_open_) {
+            glossary_open_ = false;
+            return;
+        }
         ImGui::SetWindowFocus(nullptr);
         return;
     }
@@ -406,7 +452,7 @@ void ArchivistApp::handle_shortcuts(bool& should_quit) {
         help_open_ = !help_open_;
         return;
     }
-    if (help_open_ || clarification_open_) {
+    if (help_open_ || clarification_open_ || glossary_open_) {
         return;
     }
 
@@ -416,6 +462,8 @@ void ArchivistApp::handle_shortcuts(bool& should_quit) {
         toggle_pause();
     } else if (ImGui::IsKeyPressed(ImGuiKey_S)) {
         stop_and_analyze();
+    } else if (ImGui::IsKeyPressed(ImGuiKey_C)) {
+        capture_slide();
     } else if (ImGui::IsKeyPressed(ImGuiKey_N)) {
         focus_note_input_ = true;
     } else if (ImGui::IsKeyPressed(ImGuiKey_E)) {
@@ -592,20 +640,26 @@ void ArchivistApp::render_pipeline_panel(float width, float height) {
 
 void ArchivistApp::render_notes_panel(float width, float height) {
     ImGui::BeginChild("panel_notes", ImVec2(width, height), true);
-    ImGui::TextUnformatted("Class Notes");
+    ImGui::TextUnformatted("Class Notes & Slides");
     ImGui::SameLine();
-    ImGui::TextDisabled("  N Focus · Enter Save");
+    ImGui::TextDisabled("  N Focus · C Slide · Enter Save");
     ImGui::Separator();
 
     const float list_h = std::max(40.0f, ImGui::GetContentRegionAvail().y - 36.0f);
     ImGui::BeginChild("notes_list", ImVec2(0, list_h), false);
-    if (quick_notes_.empty()) {
-        ImGui::TextDisabled("Press N to capture a timestamped quick note.");
+    if (quick_notes_.empty() && captured_slides_.empty()) {
+        ImGui::TextDisabled("Press N for a quick note, or C to capture a slide.");
     } else {
         for (const auto& qn : quick_notes_) {
             ImGui::TextColored(ImVec4(1.0f, 0.624f, 0.039f, 1.0f), "[%s]", transcribe::format_ts(qn.timestamp_sec).c_str());
             ImGui::SameLine();
             ImGui::TextWrapped("%s", qn.text.c_str());
+        }
+        for (const auto& sl : captured_slides_) {
+            ImGui::TextColored(ImVec4(0.188f, 0.820f, 0.345f, 1.0f), "[%s Slide]", transcribe::format_ts(sl.timestamp_sec).c_str());
+            ImGui::SameLine();
+            const std::string preview = sl.ocr_text.empty() ? sl.filename : (sl.filename + ": " + sl.ocr_text.substr(0, 72));
+            ImGui::TextWrapped("%s", preview.c_str());
         }
     }
     ImGui::EndChild();
@@ -702,7 +756,7 @@ void ArchivistApp::render_vault_panel(float width, float height) {
 
 void ArchivistApp::render_keybar() {
     ImGui::BeginChild("keybar", ImVec2(0, 34), true);
-    ImGui::TextDisabled("R Rec · P/Space Pause · S Stop · N Note · E Subject · J/K Nav · O Process WAV · F5 Refresh · ? Help · Q Quit");
+    ImGui::TextDisabled("R Rec · P/Space Pause · S Stop · C Slide · N Note · E Subject · J/K Nav · O Process WAV · F5 Refresh · ? Help · Q Quit");
     ImGui::EndChild();
 }
 
@@ -715,6 +769,7 @@ void ArchivistApp::render_help_modal() {
         ImGui::TextUnformatted("R        Start recording (48 kHz)");
         ImGui::TextUnformatted("P/Space  Pause or resume");
         ImGui::TextUnformatted("S        Stop & run Whisper + Ollama");
+        ImGui::TextUnformatted("C        Capture slide screenshot + OCR");
         ImGui::TextUnformatted("N        Focus Quick Note input");
         ImGui::TextUnformatted("E        Edit Subject & Teacher");
         ImGui::TextUnformatted("J / K    Navigate Vault / scroll preview");
@@ -766,10 +821,56 @@ void ArchivistApp::render_clarification_modal() {
         if (ImGui::Button("Skip [Esc]")) {
             clarification_open_ = false;
             player_.stop();
+            if (!pending_glossary_terms_.empty()) {
+                glossary_open_ = true;
+            }
         }
         ImGui::SameLine();
         if (ImGui::Button("Refine Note")) {
             submit_clarifications();
+            if (!pending_glossary_terms_.empty()) {
+                glossary_open_ = true;
+            }
+        }
+        ImGui::EndPopup();
+    }
+}
+
+void ArchivistApp::render_glossary_modal() {
+    if (!glossary_open_) {
+        return;
+    }
+    ImGui::OpenPopup("Glossary Terms");
+    if (ImGui::BeginPopupModal("Glossary Terms", &glossary_open_, ImGuiWindowFlags_AlwaysAutoResize)) {
+        ImGui::TextWrapped("Add extracted terms for '%s' to improve future Whisper transcription:", pending_subject_.c_str());
+        ImGui::Spacing();
+
+        for (int i = 0; i < static_cast<int>(pending_glossary_terms_.size()); ++i) {
+            auto& item = pending_glossary_terms_[static_cast<std::size_t>(i)];
+            ImGui::Checkbox(item.term.c_str(), &item.selected);
+        }
+
+        ImGui::Spacing();
+        if (ImGui::Button("Skip [Esc]")) {
+            glossary_open_ = false;
+            pending_glossary_terms_.clear();
+        }
+        ImGui::SameLine();
+        if (ImGui::Button("Save Selected")) {
+            std::vector<std::string> chosen;
+            for (const auto& item : pending_glossary_terms_) {
+                if (item.selected) {
+                    chosen.push_back(item.term);
+                }
+            }
+            auto added = glossary::append_glossary_terms(pending_subject_, chosen);
+            if (added) {
+                add_log("Added " + std::to_string(*added) + " glossary term(s) for " + pending_subject_);
+            } else {
+                add_log("Glossary save error: " + added.error());
+            }
+            glossary_open_ = false;
+            pending_glossary_terms_.clear();
         }
         ImGui::EndPopup();
     }
@@ -810,6 +911,7 @@ void ArchivistApp::render_frame(bool& should_quit) {
     render_keybar();
     render_help_modal();
     render_clarification_modal();
+    render_glossary_modal();
 
     ImGui::End();
 }

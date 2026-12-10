@@ -599,4 +599,72 @@ tl::expected<LessonAnalysis, std::string> refine_with_clarifications(
         on_status);
 }
 
+std::vector<std::string> extract_candidate_glossary_terms(
+    const Config& cfg,
+    const std::string& subject,
+    const std::string& summary_text,
+    const std::vector<std::string>& existing_terms) {
+    if (summary_text.empty()) {
+        return {};
+    }
+
+    const nlohmann::json schema = {
+        {"type", "object"},
+        {"required", {"terms"}},
+        {"properties", {
+            {"terms", {
+                {"type", "array"},
+                {"items", {{"type", "string"}}}
+            }}
+        }}
+    };
+
+    std::string existing_str;
+    for (std::size_t i = 0; i < existing_terms.size(); ++i) {
+        if (i > 0) existing_str += ", ";
+        existing_str += existing_terms[i];
+    }
+
+    std::string prompt =
+        "Fach: " + subject + "\n"
+        "Extrahiere bis zu 12 wichtige Fachbegriffe, Eigennamen oder Abkürzungen aus diesem Vorlesungstext, "
+        "die für zukünftige Spracherkennung (Whisper) hilfreich sind.\n"
+        "Ignoriere bereits bekannte Begriffe: [" + existing_str + "]\n\nText:\n" +
+        summary_text.substr(0, std::min<std::size_t>(summary_text.size(), 6000));
+
+    auto raw = ollama_generate(
+        cfg,
+        "Du extrahierst präzise Fachbegriffe als JSON {\"terms\": [\"...\"]}. Keine allgemeinen Wörter.",
+        prompt,
+        schema);
+    if (!raw) {
+        return {};
+    }
+
+    try {
+        auto parsed = nlohmann::json::parse(*raw);
+        if (!parsed.contains("terms") || !parsed["terms"].is_array()) {
+            return {};
+        }
+        std::vector<std::string> out;
+        for (const auto& item : parsed["terms"]) {
+            if (!item.is_string()) continue;
+            std::string t = trim_copy(item.get<std::string>());
+            if (t.empty() || t.size() > 64) continue;
+            bool dup = false;
+            for (const auto& ex : existing_terms) {
+                if (ex == t) { dup = true; break; }
+            }
+            for (const auto& cur : out) {
+                if (cur == t) { dup = true; break; }
+            }
+            if (!dup) out.push_back(std::move(t));
+            if (out.size() >= 12) break;
+        }
+        return out;
+    } catch (...) {
+        return {};
+    }
+}
+
 } // namespace archivist::notes
