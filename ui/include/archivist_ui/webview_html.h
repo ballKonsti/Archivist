@@ -10,22 +10,19 @@ inline constexpr const char* kWebViewHtml = R"HTML(<!DOCTYPE html>
 <title>Archivist</title>
 <style>
   :root {
-    --bg: #0b0d12;
-    --surface: #13161f;
-    --surface-2: #1a1e2b;
-    --border: rgba(255, 255, 255, 0.08);
-    --border-active: rgba(10, 132, 255, 0.65);
-    --text: #f3f4f6;
-    --muted: #8e95a5;
-    --dim: #5c6373;
-    --blue: #0a84ff;
-    --cyan: #64d2ff;
-    --green: #30d158;
-    --amber: #ff9f0a;
-    --red: #ff453a;
-    --purple: #bf5af2;
-    --radius: 16px;
-    --radius-sm: 10px;
+    --bg: #090a0d;
+    --surface: #101216;
+    --surface-2: #16181e;
+    --border: rgba(255, 255, 255, 0.065);
+    --border-active: rgba(255, 255, 255, 0.24);
+    --text: #eceef2;
+    --muted: #8b919e;
+    --dim: #555b68;
+    --accent: #e5e7eb;
+    --accent-soft: rgba(255, 255, 255, 0.08);
+    --rec: #e5484d;
+    --radius: 12px;
+    --radius-sm: 8px;
   }
   * { box-sizing: border-box; margin: 0; padding: 0; }
   html, body {
@@ -33,8 +30,8 @@ inline constexpr const char* kWebViewHtml = R"HTML(<!DOCTYPE html>
     background: var(--bg);
     color: var(--text);
     font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Inter", system-ui, sans-serif;
-    font-size: 13px;
-    line-height: 1.45;
+    font-size: 12.5px;
+    line-height: 1.42;
     overflow: hidden;
     -webkit-font-smoothing: antialiased;
   }
@@ -42,78 +39,78 @@ inline constexpr const char* kWebViewHtml = R"HTML(<!DOCTYPE html>
     display: flex;
     flex-direction: column;
     height: 100vh;
-    padding: 12px;
-    gap: 10px;
+    padding: 10px;
+    gap: 8px;
   }
   .topbar {
     display: flex;
     align-items: center;
     justify-content: space-between;
-    gap: 12px;
+    gap: 10px;
     background: var(--surface);
     border: 1px solid var(--border);
     border-radius: var(--radius);
-    padding: 8px 14px;
+    padding: 6px 12px;
     flex-shrink: 0;
   }
   .brand {
     display: flex;
     align-items: center;
-    gap: 10px;
-    font-weight: 600;
-    font-size: 14px;
+    gap: 8px;
+    font-weight: 500;
+    font-size: 13px;
     letter-spacing: -0.01em;
   }
   .dot {
-    width: 9px; height: 9px;
+    width: 7px; height: 7px;
     border-radius: 50%;
-    background: var(--green);
-    box-shadow: 0 0 8px rgba(48, 209, 88, 0.5);
+    background: var(--dim);
     transition: all 0.2s ease;
   }
-  .dot.rec { background: var(--red); box-shadow: 0 0 10px rgba(255, 69, 58, 0.7); }
-  .dot.paused { background: var(--amber); box-shadow: 0 0 8px rgba(255, 159, 10, 0.6); }
-  .dot.proc { background: var(--blue); box-shadow: 0 0 10px rgba(10, 132, 255, 0.7); }
+  .dot.rec { background: var(--rec); box-shadow: 0 0 6px rgba(229, 72, 77, 0.6); }
+  .dot.paused { background: var(--muted); }
+  .dot.proc { background: var(--accent); box-shadow: 0 0 6px rgba(255, 255, 255, 0.35); }
   .meta-inputs {
     display: flex;
     align-items: center;
-    gap: 8px;
+    gap: 6px;
   }
   input[type="text"], .text-input {
     background: var(--surface-2);
     border: 1px solid var(--border);
     border-radius: var(--radius-sm);
     color: var(--text);
-    padding: 6px 10px;
-    font-size: 12.5px;
+    padding: 5px 9px;
+    font-size: 12px;
     outline: none;
     transition: border-color 0.15s ease;
   }
   input[type="text"]:focus, .text-input:focus {
-    border-color: var(--blue);
+    border-color: var(--border-active);
   }
   .btn-group {
     display: flex;
     align-items: center;
-    gap: 6px;
+    gap: 5px;
   }
   button {
     background: var(--surface-2);
     color: var(--text);
     border: 1px solid var(--border);
     border-radius: var(--radius-sm);
-    padding: 6px 12px;
-    font-size: 12.5px;
+    padding: 5px 10px;
+    font-size: 12px;
     font-weight: 500;
     cursor: pointer;
     transition: all 0.15s ease;
   }
-  button:hover { background: #23293a; border-color: rgba(255,255,255,0.16); }
-  button.primary { background: var(--blue); border-color: transparent; color: #fff; }
-  button.primary:hover { background: #2091ff; }
-  button.danger { background: rgba(255, 69, 58, 0.16); border-color: rgba(255, 69, 58, 0.45); color: #ff6961; }
-  button.danger:hover { background: rgba(255, 69, 58, 0.25); }
-  button.ghost { padding: 5px 9px; color: var(--muted); }
+  button:hover { background: #1d2028; border-color: rgba(255,255,255,0.14); }
+  button.primary { background: var(--text); border-color: transparent; color: #090a0d; }
+  button.primary:hover { background: #ffffff; }
+  button.danger { background: rgba(229, 72, 77, 0.1); border-color: rgba(229, 72, 77, 0.3); color: #f28b8e; }
+  button.danger:hover { background: rgba(229, 72, 77, 0.18); }
+  button.ghost { padding: 4px 8px; color: var(--muted); background: transparent; border-color: transparent; }
+  button.ghost:hover { background: var(--surface-2); color: var(--text); }
 
   .bento {
     flex: 1;
@@ -121,7 +118,7 @@ inline constexpr const char* kWebViewHtml = R"HTML(<!DOCTYPE html>
     display: grid;
     grid-template-columns: 1fr 1fr;
     grid-template-rows: 1fr 1fr;
-    gap: 10px;
+    gap: 8px;
   }
   .card {
     background: var(--surface);
@@ -136,52 +133,52 @@ inline constexpr const char* kWebViewHtml = R"HTML(<!DOCTYPE html>
     display: flex;
     align-items: center;
     justify-content: space-between;
-    padding: 10px 14px;
+    padding: 8px 12px;
     border-bottom: 1px solid var(--border);
-    font-weight: 600;
-    font-size: 12.5px;
-    color: var(--text);
+    font-weight: 500;
+    font-size: 12px;
+    color: var(--muted);
     flex-shrink: 0;
   }
   .badge {
     font-family: "JetBrains Mono", "SF Mono", monospace;
-    font-size: 11px;
-    padding: 2px 8px;
+    font-size: 10.5px;
+    padding: 1px 7px;
     border-radius: 999px;
     background: var(--surface-2);
     color: var(--muted);
     border: 1px solid var(--border);
   }
-  .badge.rec { color: #ff6961; border-color: rgba(255,69,58,0.45); background: rgba(255,69,58,0.12); }
-  .badge.clip { color: #fff; background: var(--red); border-color: transparent; }
+  .badge.rec { color: #f28b8e; border-color: rgba(229,72,77,0.35); background: rgba(229,72,77,0.08); }
+  .badge.clip { color: #fff; background: var(--rec); border-color: transparent; }
   .card-body {
     flex: 1;
     min-height: 0;
-    padding: 12px 14px;
+    padding: 10px 12px;
     display: flex;
     flex-direction: column;
-    gap: 10px;
+    gap: 8px;
     overflow: hidden;
   }
   canvas#waveCanvas {
     width: 100%;
     flex: 1;
-    min-height: 90px;
-    background: rgba(0, 0, 0, 0.22);
+    min-height: 84px;
+    background: rgba(0, 0, 0, 0.18);
     border-radius: var(--radius-sm);
     border: 1px solid var(--border);
   }
   .meter-row {
     display: flex;
     align-items: center;
-    gap: 10px;
-    font-size: 11.5px;
-    color: var(--muted);
+    gap: 8px;
+    font-size: 11px;
+    color: var(--dim);
     font-family: "JetBrains Mono", monospace;
   }
   .meter-track {
     flex: 1;
-    height: 6px;
+    height: 3px;
     background: var(--surface-2);
     border-radius: 999px;
     overflow: hidden;
@@ -189,39 +186,39 @@ inline constexpr const char* kWebViewHtml = R"HTML(<!DOCTYPE html>
   .meter-fill {
     height: 100%;
     width: 0%;
-    background: linear-gradient(90deg, var(--green), var(--amber) 75%, var(--red));
+    background: rgba(255, 255, 255, 0.72);
     border-radius: 999px;
     transition: width 0.08s linear;
   }
   .stepper {
     display: flex;
     align-items: center;
-    gap: 6px;
+    gap: 5px;
     flex-wrap: wrap;
   }
   .step-pill {
-    font-size: 11px;
-    padding: 3px 9px;
+    font-size: 10.5px;
+    padding: 2px 8px;
     border-radius: 999px;
-    background: var(--surface-2);
+    background: transparent;
     color: var(--dim);
     border: 1px solid var(--border);
   }
-  .step-pill.active { color: var(--blue); border-color: var(--border-active); background: rgba(10,132,255,0.12); }
-  .step-pill.done { color: var(--green); border-color: rgba(48,209,88,0.4); background: rgba(48,209,88,0.1); }
+  .step-pill.active { color: var(--text); border-color: var(--border-active); background: var(--accent-soft); }
+  .step-pill.done { color: var(--muted); border-color: rgba(255,255,255,0.14); background: var(--surface-2); }
   .log-box {
     flex: 1;
     min-height: 0;
     overflow-y: auto;
-    background: rgba(0, 0, 0, 0.22);
+    background: rgba(0, 0, 0, 0.18);
     border: 1px solid var(--border);
     border-radius: var(--radius-sm);
-    padding: 8px 10px;
+    padding: 7px 9px;
     font-family: "JetBrains Mono", "SF Mono", monospace;
-    font-size: 11.5px;
+    font-size: 11px;
     color: var(--muted);
   }
-  .log-line { margin-bottom: 3px; word-break: break-word; }
+  .log-line { margin-bottom: 2px; word-break: break-word; }
 
   .notes-list {
     flex: 1;
@@ -229,82 +226,83 @@ inline constexpr const char* kWebViewHtml = R"HTML(<!DOCTYPE html>
     overflow-y: auto;
     display: flex;
     flex-direction: column;
-    gap: 6px;
+    gap: 5px;
   }
   .note-item {
     display: flex;
     gap: 8px;
-    padding: 7px 10px;
+    padding: 6px 9px;
     background: var(--surface-2);
     border-radius: var(--radius-sm);
     border: 1px solid var(--border);
-    font-size: 12.5px;
+    font-size: 12px;
   }
   .ts {
     font-family: "JetBrains Mono", monospace;
-    color: var(--amber);
-    font-size: 11.5px;
+    color: var(--muted);
+    font-size: 11px;
     flex-shrink: 0;
   }
-  .ts.slide { color: var(--green); }
+  .ts.slide { color: var(--text); }
 
   .vault-split {
     flex: 1;
     min-height: 0;
     display: grid;
-    grid-template-columns: 210px 1fr;
-    gap: 10px;
+    grid-template-columns: 195px 1fr;
+    gap: 8px;
   }
   .vault-list {
     overflow-y: auto;
     border-right: 1px solid var(--border);
-    padding-right: 8px;
+    padding-right: 6px;
     display: flex;
     flex-direction: column;
-    gap: 3px;
+    gap: 2px;
   }
   .vault-item {
-    padding: 6px 9px;
-    border-radius: 8px;
+    padding: 5px 8px;
+    border-radius: 6px;
     cursor: pointer;
     color: var(--muted);
-    font-size: 12px;
+    font-size: 11.5px;
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
   }
   .vault-item:hover { background: var(--surface-2); color: var(--text); }
-  .vault-item.selected { background: rgba(10, 132, 255, 0.18); color: #fff; font-weight: 500; }
-  .vault-item.audio { color: var(--amber); }
+  .vault-item.selected { background: var(--accent-soft); color: #fff; font-weight: 500; }
+  .vault-item.audio { color: var(--muted); }
 
   .md-preview {
     overflow-y: auto;
-    padding: 4px 6px;
-    font-size: 12.5px;
+    padding: 2px 6px;
+    font-size: 12px;
+    color: #d1d5db;
   }
-  .md-preview h1 { font-size: 16px; margin-bottom: 8px; color: #fff; }
-  .md-preview h2 { font-size: 13.5px; margin: 12px 0 6px; color: var(--cyan); }
-  .md-preview h3 { font-size: 12.5px; margin: 8px 0 4px; color: var(--blue); }
+  .md-preview h1 { font-size: 15px; font-weight: 600; margin-bottom: 6px; color: #fff; }
+  .md-preview h2 { font-size: 12.5px; font-weight: 600; margin: 10px 0 5px; color: #f3f4f6; }
+  .md-preview h3 { font-size: 12px; font-weight: 500; margin: 7px 0 3px; color: var(--muted); }
   .md-preview blockquote {
-    border-left: 3px solid var(--purple);
-    padding: 6px 10px;
-    margin: 6px 0;
-    background: rgba(191, 90, 242, 0.08);
-    border-radius: 0 8px 8px 0;
-    color: #d4d7df;
+    border-left: 2px solid rgba(255,255,255,0.22);
+    padding: 4px 9px;
+    margin: 5px 0;
+    background: rgba(255, 255, 255, 0.03);
+    border-radius: 0 6px 6px 0;
+    color: var(--muted);
   }
-  .md-preview ul { padding-left: 18px; margin: 4px 0; }
-  .md-preview li { margin: 3px 0; }
+  .md-preview ul { padding-left: 16px; margin: 4px 0; }
+  .md-preview li { margin: 2px 0; }
 
   .keybar {
     display: flex;
     align-items: center;
     justify-content: space-between;
-    padding: 6px 14px;
+    padding: 5px 12px;
     background: var(--surface);
     border: 1px solid var(--border);
-    border-radius: 12px;
-    font-size: 11.5px;
+    border-radius: 10px;
+    font-size: 11px;
     color: var(--dim);
     flex-shrink: 0;
   }
@@ -312,7 +310,7 @@ inline constexpr const char* kWebViewHtml = R"HTML(<!DOCTYPE html>
   .modal-backdrop {
     position: fixed;
     inset: 0;
-    background: rgba(0, 0, 0, 0.65);
+    background: rgba(0, 0, 0, 0.68);
     backdrop-filter: blur(8px);
     display: none;
     align-items: center;
@@ -321,42 +319,42 @@ inline constexpr const char* kWebViewHtml = R"HTML(<!DOCTYPE html>
   }
   .modal-backdrop.open { display: flex; }
   .modal {
-    width: min(560px, 92vw);
+    width: min(520px, 92vw);
     max-height: 82vh;
     background: var(--surface);
-    border: 1px solid rgba(255,255,255,0.14);
-    border-radius: 18px;
-    padding: 18px;
+    border: 1px solid rgba(255,255,255,0.1);
+    border-radius: 14px;
+    padding: 16px;
     display: flex;
     flex-direction: column;
-    gap: 12px;
+    gap: 10px;
     overflow-y: auto;
-    box-shadow: 0 24px 64px rgba(0,0,0,0.6);
+    box-shadow: 0 24px 64px rgba(0,0,0,0.65);
   }
-  .modal h3 { font-size: 15px; font-weight: 600; }
+  .modal h3 { font-size: 14px; font-weight: 600; }
   .shortcut-grid {
     display: grid;
-    grid-template-columns: 95px 1fr;
-    gap: 6px 12px;
-    font-size: 12.5px;
+    grid-template-columns: 88px 1fr;
+    gap: 5px 10px;
+    font-size: 12px;
   }
   .kbd {
     font-family: "JetBrains Mono", monospace;
     background: var(--surface-2);
     border: 1px solid var(--border);
-    border-radius: 6px;
-    padding: 2px 7px;
+    border-radius: 5px;
+    padding: 1px 6px;
     text-align: center;
-    color: var(--cyan);
+    color: var(--text);
   }
   .clar-card {
     background: var(--surface-2);
     border: 1px solid var(--border);
-    border-radius: 12px;
-    padding: 10px 12px;
+    border-radius: 10px;
+    padding: 9px 11px;
     display: flex;
     flex-direction: column;
-    gap: 8px;
+    gap: 7px;
   }
 </style>
 </head>
@@ -410,7 +408,7 @@ inline constexpr const char* kWebViewHtml = R"HTML(<!DOCTYPE html>
           <span class="step-pill" data-step="4">4 RAG</span>
           <span class="step-pill" data-step="5">5 Vault</span>
         </div>
-        <div class="meter-track"><div id="pipeFill" class="meter-fill" style="background: var(--blue);"></div></div>
+        <div class="meter-track"><div id="pipeFill" class="meter-fill"></div></div>
         <div id="logBox" class="log-box"></div>
       </div>
     </section>
@@ -506,6 +504,34 @@ const el = (id) => document.getElementById(id);
 const waveHistory = new Array(72).fill(0.02);
 let state = { rec_state: 'idle', vault: [], selected_idx: 0, logs: [], notes: [], slides: [] };
 
+let wavePhase = 0;
+let smoothAmp = 0.04;
+
+function drawRibbon(ctx, w, h, amp, freq, phase, strokeStyle, lineWidth, fillStyle) {
+  const mid = h / 2;
+  const pts = 80;
+  ctx.beginPath();
+  for (let i = 0; i <= pts; i++) {
+    const t = i / pts;
+    const x = t * w;
+    const env = Math.sin(t * Math.PI); // taper smoothly at edges
+    const y = mid + Math.sin(t * freq * Math.PI * 2 + phase) * amp * env * (h * 0.36);
+    if (i === 0) ctx.moveTo(x, y);
+    else ctx.lineTo(x, y);
+  }
+  ctx.strokeStyle = strokeStyle;
+  ctx.lineWidth = lineWidth;
+  ctx.stroke();
+
+  if (fillStyle) {
+    ctx.lineTo(w, mid);
+    ctx.lineTo(0, mid);
+    ctx.closePath();
+    ctx.fillStyle = fillStyle;
+    ctx.fill();
+  }
+}
+
 function drawWave() {
   const canvas = el('waveCanvas');
   const dpr = window.devicePixelRatio || 1;
@@ -518,26 +544,25 @@ function drawWave() {
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
   ctx.clearRect(0, 0, w, h);
 
-  const n = waveHistory.length;
-  const step = w / n;
-  const mid = h / 2;
-  const grad = ctx.createLinearGradient(0, 0, w, 0);
-  grad.addColorStop(0, '#0a84ff');
-  grad.addColorStop(0.6, '#30d158');
-  grad.addColorStop(1, '#64d2ff');
-  ctx.fillStyle = grad;
+  const targetAmp = state.rec_state === 'recording'
+    ? Math.max(0.08, Math.min(1.0, waveHistory[waveHistory.length - 1] * 1.15))
+    : 0.05;
+  smoothAmp += (targetAmp - smoothAmp) * 0.14;
+  wavePhase += state.rec_state === 'recording' ? 0.095 : 0.025;
 
-  for (let i = 0; i < n; i++) {
-    const amp = Math.max(0.03, Math.min(1, waveHistory[i]));
-    const bh = amp * (h * 0.84);
-    const x = i * step + 1;
-    const bw = Math.max(2, step - 2);
-    const y = mid - bh / 2;
-    ctx.beginPath();
-    if (ctx.roundRect) ctx.roundRect(x, y, bw, bh, 2);
-    else ctx.rect(x, y, bw, bh);
-    ctx.fill();
-  }
+  // Hairline center reference
+  ctx.beginPath();
+  ctx.moveTo(0, h / 2);
+  ctx.lineTo(w, h / 2);
+  ctx.strokeStyle = 'rgba(255, 255, 255, 0.05)';
+  ctx.lineWidth = 1;
+  ctx.stroke();
+
+  // Layered minimal silk sine waves
+  drawRibbon(ctx, w, h, smoothAmp * 0.55, 1.8, -wavePhase * 0.7, 'rgba(255, 255, 255, 0.14)', 1.0, null);
+  drawRibbon(ctx, w, h, smoothAmp * 0.80, 2.4, wavePhase * 1.15 + 1.2, 'rgba(255, 255, 255, 0.28)', 1.2, null);
+  drawRibbon(ctx, w, h, smoothAmp, 2.0, wavePhase, 'rgba(243, 244, 246, 0.85)', 1.5, 'rgba(255, 255, 255, 0.035)');
+
   requestAnimationFrame(drawWave);
 }
 requestAnimationFrame(drawWave);
