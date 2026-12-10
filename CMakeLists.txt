@@ -10,6 +10,7 @@ include(CTest)
 
 find_package(PkgConfig REQUIRED)
 find_package(Threads REQUIRED)
+find_package(OpenSSL REQUIRED)
 pkg_check_modules(SOXR REQUIRED IMPORTED_TARGET soxr)
 
 set(ARCHIVIST_WARN_FLAGS
@@ -46,12 +47,24 @@ FetchContent_Declare(
 )
 set(INSTALL_GTEST OFF CACHE BOOL "" FORCE)
 
-FetchContent_MakeAvailable(spdlog tl_expected nlohmann_json googletest)
+FetchContent_Declare(
+    whisper_cpp
+    GIT_REPOSITORY https://github.com/ggml-org/whisper.cpp.git
+    GIT_TAG v1.7.6
+    GIT_SHALLOW TRUE
+)
+set(WHISPER_BUILD_TESTS OFF CACHE BOOL "" FORCE)
+set(WHISPER_BUILD_EXAMPLES OFF CACHE BOOL "" FORCE)
+set(WHISPER_BUILD_SERVER OFF CACHE BOOL "" FORCE)
+set(BUILD_SHARED_LIBS OFF CACHE BOOL "" FORCE)
+
+FetchContent_MakeAvailable(spdlog tl_expected nlohmann_json googletest whisper_cpp)
 
 # Core library: ZERO GUI dependencies
 add_library(archivist_core STATIC
     core/src/config.cpp
     core/src/audio.cpp
+    core/src/transcribe.cpp
     core/src/archivist_core.cpp
 )
 target_include_directories(archivist_core PUBLIC
@@ -62,6 +75,7 @@ target_include_directories(archivist_core PRIVATE
 )
 target_compile_definitions(archivist_core PUBLIC
     ARCHIVIST_VERSION="${PROJECT_VERSION}"
+    CPPHTTPLIB_OPENSSL_SUPPORT
 )
 target_compile_options(archivist_core PRIVATE ${ARCHIVIST_WARN_FLAGS})
 target_link_libraries(archivist_core PUBLIC
@@ -69,6 +83,9 @@ target_link_libraries(archivist_core PUBLIC
     tl::expected
     nlohmann_json::nlohmann_json
     PkgConfig::SOXR
+    OpenSSL::SSL
+    OpenSSL::Crypto
+    whisper
     Threads::Threads
     ${CMAKE_DL_LIBS}
 )
@@ -84,6 +101,7 @@ if(BUILD_TESTING)
     add_executable(archivist_tests
         tests/test_config.cpp
         tests/test_audio.cpp
+        tests/test_transcribe.cpp
     )
     target_compile_options(archivist_tests PRIVATE ${ARCHIVIST_WARN_FLAGS})
     target_link_libraries(archivist_tests PRIVATE
