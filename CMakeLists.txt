@@ -8,6 +8,10 @@ set(CMAKE_CXX_EXTENSIONS OFF)
 include(FetchContent)
 include(CTest)
 
+find_package(PkgConfig REQUIRED)
+find_package(Threads REQUIRED)
+pkg_check_modules(SOXR REQUIRED IMPORTED_TARGET soxr)
+
 set(ARCHIVIST_WARN_FLAGS
     $<$<CXX_COMPILER_ID:GNU,Clang>:-Wall -Wextra -Wpedantic -Werror=return-type>
 )
@@ -47,10 +51,14 @@ FetchContent_MakeAvailable(spdlog tl_expected nlohmann_json googletest)
 # Core library: ZERO GUI dependencies
 add_library(archivist_core STATIC
     core/src/config.cpp
+    core/src/audio.cpp
     core/src/archivist_core.cpp
 )
 target_include_directories(archivist_core PUBLIC
     ${CMAKE_CURRENT_SOURCE_DIR}/core/include
+)
+target_include_directories(archivist_core PRIVATE
+    ${CMAKE_CURRENT_SOURCE_DIR}/third_party
 )
 target_compile_definitions(archivist_core PUBLIC
     ARCHIVIST_VERSION="${PROJECT_VERSION}"
@@ -60,6 +68,9 @@ target_link_libraries(archivist_core PUBLIC
     spdlog::spdlog
     tl::expected
     nlohmann_json::nlohmann_json
+    PkgConfig::SOXR
+    Threads::Threads
+    ${CMAKE_DL_LIBS}
 )
 
 # Headless CLI executable: ZERO GUI libs linked
@@ -72,6 +83,7 @@ target_link_libraries(archivist PRIVATE archivist_core)
 if(BUILD_TESTING)
     add_executable(archivist_tests
         tests/test_config.cpp
+        tests/test_audio.cpp
     )
     target_compile_options(archivist_tests PRIVATE ${ARCHIVIST_WARN_FLAGS})
     target_link_libraries(archivist_tests PRIVATE
