@@ -119,9 +119,13 @@ target_link_libraries(archivist_core PUBLIC
     ${CMAKE_DL_LIBS}
 )
 
-# Headless CLI executable: ZERO GUI libs linked
+# Headless CLI + native btop-style TUI executable: ZERO GUI libs linked
 add_executable(archivist
     ui/src/main.cpp
+    ui/src/tui.cpp
+)
+target_include_directories(archivist PRIVATE
+    ${CMAKE_CURRENT_SOURCE_DIR}/ui/include
 )
 target_compile_options(archivist PRIVATE ${ARCHIVIST_WARN_FLAGS})
 target_link_libraries(archivist PRIVATE archivist_core)

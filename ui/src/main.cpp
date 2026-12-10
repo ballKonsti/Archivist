@@ -1,5 +1,6 @@
 #include "archivist/archivist_core.h"
 #include "archivist/config.h"
+#include "archivist_ui/tui.h"
 
 #include <iostream>
 #include <spdlog/spdlog.h>
@@ -55,9 +56,12 @@ int main(int argc, char** argv) {
     }
 
     if (!headless) {
-        spdlog::info("GUI shell will be added in R4 (`archivist-gui`). Pass --headless for CLI mode.");
-        print_usage();
-        return 0;
+        auto cfg = archivist::load_config();
+        if (!cfg) {
+            std::cerr << "Config error: " << cfg.error() << "\n";
+            return 1;
+        }
+        return archivist::ui::run_tui(*cfg);
     }
 
     if (wav_path.empty() || out_path.empty()) {
