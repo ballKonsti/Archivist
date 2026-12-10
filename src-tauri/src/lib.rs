@@ -2,6 +2,7 @@ mod analyzer;
 mod config;
 mod obsidian;
 mod recorder;
+mod sources;
 mod transcriber;
 
 use chrono::{DateTime, Local};
@@ -9,6 +10,10 @@ use config::{load_config, Config};
 use obsidian::{ensure_vault_initialized, write_obsidian_note};
 use recorder::{ActiveRecorder, QuickNote};
 use serde::{Deserialize, Serialize};
+use sources::{
+    inspect_source_file, load_sources_for_context, pick_source_files_dialog, scan_vault_sources,
+    SourceItem,
+};
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
@@ -32,6 +37,7 @@ pub struct PendingClarification {
     pub subject: String,
     pub teacher: String,
     pub quick_notes: Vec<QuickNote>,
+    pub source_paths: Vec<String>,
     pub recorded_at: DateTime<Local>,
     pub questions: Vec<String>,
 }
@@ -207,6 +213,7 @@ async fn run_pipeline(
     subject: String,
     teacher: String,
     quick_notes: Vec<QuickNote>,
+    source_paths: Vec<String>,
     recorded_at: DateTime<Local>,
 ) {
     let cfg = { shared.lock().unwrap().cfg.clone() };
@@ -272,6 +279,20 @@ async fn run_pipeline(
             .collect::<Vec<_>>()
             .join("\n");
 
+        let (sources_context, used_sources) = load_sources_for_context(&source_paths, 10_000);
+        if !used_sources.is_empty() {
+            emit_pipeline(
+                &app,
+                "Step 3/4: Reading reference sources...",
+                74.0,
+                Some(format!(
+                    "Loaded {} reference source(s) ({} chars) for Qwen.",
+                    used_sources.len(),
+                    sources_context.chars().count()
+                )),
+            );
+        }
+
         let app_ai = app.clone();
         let analysis = analyzer::analyze_transcript(
             &transcription.full_text,
@@ -280,6 +301,7 @@ async fn run_pipeline(
             &cfg.ollama_url,
             &cfg.ollama_model,
             &extra_context,
+            &sources_context,
             &[],
             move |msg| {
                 emit_pipeline(&app_ai, &format!("Step 3/4: {msg}"), 85.0, Some(msg));
@@ -307,6 +329,7 @@ async fn run_pipeline(
             &teacher,
             saved_audio.as_deref(),
             &quick_notes,
+            &used_sources,
             recorded_at,
             None,
         )?;
@@ -325,6 +348,7 @@ async fn run_pipeline(
                 subject: subject.clone(),
                 teacher: teacher.clone(),
                 quick_notes,
+                source_paths,
                 recorded_at,
                 questions: questions.clone(),
             });
@@ -385,6 +409,7 @@ async fn stop_and_analyze(
     subject: String,
     teacher: String,
     quick_notes: Vec<QuickNote>,
+    source_paths: Vec<String>,
 ) -> Result<(), String> {
     let (rec, cfg, recorded_at) = {
         let mut guard = state.0.lock().unwrap();
@@ -431,6 +456,7 @@ async fn stop_and_analyze(
             subj,
             teacher.trim().to_string(),
             quick_notes,
+            source_paths,
             recorded_at,
         )
         .await;
@@ -446,6 +472,7 @@ async fn process_audio_file(
     audio_path: String,
     subject: String,
     teacher: String,
+    source_paths: Vec<String>,
 ) -> Result<(), String> {
     {
         let mut guard = state.0.lock().unwrap();
@@ -476,6 +503,7 @@ async fn process_audio_file(
             subj,
             teacher.trim().to_string(),
             Vec::new(),
+            source_paths,
             Local::now(),
         )
         .await;
@@ -525,6 +553,8 @@ async fn submit_ai_clarifications(
         .collect::<Vec<_>>()
         .join("\n");
 
+    let (sources_context, used_sources) = load_sources_for_context(&pending.source_paths, 10_000);
+
     let app_ai = app.clone();
     let res = analyzer::analyze_transcript(
         &pending.transcription.full_text,
@@ -533,6 +563,7 @@ async fn submit_ai_clarifications(
         &cfg.ollama_url,
         &cfg.ollama_model,
         &extra_context,
+        &sources_context,
         &pairs,
         move |msg| {
             emit_pipeline(&app_ai, &format!("Step 3/4: {msg}"), 88.0, Some(msg));
@@ -551,6 +582,7 @@ async fn submit_ai_clarifications(
         &pending.teacher,
         pending.audio_path.as_deref(),
         &pending.quick_notes,
+        &used_sources,
         pending.recorded_at,
         Some(&pending.note_path),
     )?;
@@ -568,6 +600,32 @@ async fn submit_ai_clarifications(
         },
     );
     Ok(np)
+}
+
+#[tauri::command]
+fn list_sources(state: State<'_, AppState>) -> Vec<SourceItem> {
+    let cfg = state.0.lock().unwrap().cfg.clone();
+    scan_vault_sources(&cfg)
+}
+
+#[tauri::command]
+fn add_source_path(path: String) -> Result<SourceItem, String> {
+    let p = PathBuf::from(path.trim());
+    inspect_source_file(&p, true)
+}
+
+#[tauri::command]
+async fn pick_source_files() -> Result<Vec<SourceItem>, String> {
+    let paths = tokio::task::spawn_blocking(pick_source_files_dialog)
+        .await
+        .map_err(|e| e.to_string())??;
+    let mut items = Vec::new();
+    for p in paths {
+        if let Ok(item) = inspect_source_file(Path::new(&p), true) {
+            items.push(item);
+        }
+    }
+    Ok(items)
 }
 
 #[tauri::command]
@@ -649,6 +707,9 @@ pub fn run() {
             toggle_pause,
             stop_and_analyze,
             process_audio_file,
+            list_sources,
+            add_source_path,
+            pick_source_files,
             submit_ai_clarifications,
             dismiss_ai_clarifications,
             quit_app,

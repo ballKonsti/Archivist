@@ -284,6 +284,7 @@ pub async fn analyze_transcript<F>(
     base_url: &str,
     model: &str,
     quick_notes_text: &str,
+    sources_context: &str,
     clarifications: &[(String, String)],
     mut on_status: F,
 ) -> Result<LessonAnalysis, String>
@@ -336,6 +337,14 @@ where
         format!("\n\nStudent's quick notes taken during class:\n{quick_notes_text}\n")
     };
 
+    let sources_block = if sources_context.is_empty() {
+        String::new()
+    } else {
+        format!(
+            "\n\nReference Sources provided by the student (use these to verify technical terms, spelling, formulas, and enrich explanations where relevant to what the teacher covered):\n{sources_context}\n"
+        )
+    };
+
     let clarif_block = if clarifications.is_empty() {
         String::new()
     } else {
@@ -357,7 +366,7 @@ where
     };
 
     let final_prompt = format!(
-        "Subject: {subject}\nLanguage: {lang_hint}{notes_block}{clarif_block}\n\
+        "Subject: {subject}\nLanguage: {lang_hint}{notes_block}{sources_block}{clarif_block}\n\
         Output ONLY clean Obsidian Markdown (no surrounding ```markdown code block) starting with a first line:\n\
         TITLE: <short, specific topic title (max 8 words)>\n\n\
         Then include these clean sections (translate headings to match the lesson language if German):\n\

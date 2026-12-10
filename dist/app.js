@@ -12,6 +12,8 @@ const state = {
   focusPane: "list", // "list" | "preview"
   helpOpen: false,
   questionsOpen: false,
+  sourcesOpen: false,
+  sources: [],
   pendingQuestions: [],
 };
 
@@ -245,6 +247,10 @@ document.addEventListener("keydown", async (e) => {
   const isTyping = activeTag === "INPUT" || activeTag === "TEXTAREA";
 
   if (e.key === "Escape") {
+    if (state.sourcesOpen) {
+      toggleSourcesModal(false);
+      return;
+    }
     if (state.questionsOpen) {
       skipQuestions();
       return;
@@ -277,6 +283,18 @@ document.addEventListener("keydown", async (e) => {
         state.quickNotes.push({ timestamp_sec: state.elapsedSec, text: val });
         renderNotes();
       }
+    } else if (e.key === "Enter" && document.activeElement.id === "source-path-input") {
+      const path = document.activeElement.value.trim();
+      document.activeElement.value = "";
+      if (path) {
+        try {
+          const item = await invoke("add_source_path", { path });
+          mergeSources([item]);
+          addLog(`Added source: ${item.name}`);
+        } catch (err) {
+          addLog(`Source error: ${err}`);
+        }
+      }
     } else if (e.key === "Enter" && (document.activeElement.id === "subject-input" || document.activeElement.id === "teacher-input")) {
       document.activeElement.blur();
     }
@@ -293,6 +311,14 @@ document.addEventListener("keydown", async (e) => {
   }
 
   if (state.helpOpen) return;
+
+  if (key === "u") {
+    e.preventDefault();
+    toggleSourcesModal();
+    return;
+  }
+
+  if (state.sourcesOpen) return;
 
   if (key === "r") {
     e.preventDefault();
@@ -324,6 +350,7 @@ document.addEventListener("keydown", async (e) => {
         subject,
         teacher,
         quickNotes: state.quickNotes,
+        sourcePaths: getEnabledSourcePaths(),
       });
       addLog("Stopped recording. Starting Whisper + Ollama pipeline...");
     } catch (err) {
@@ -350,6 +377,7 @@ document.addEventListener("keydown", async (e) => {
         audioPath: item.path,
         subject,
         teacher,
+        sourcePaths: getEnabledSourcePaths(),
       });
       addLog(`Processing ${item.name}...`);
     } catch (err) {
@@ -429,11 +457,102 @@ async function skipQuestions() {
   } catch (_) {}
 }
 
+function getEnabledSourcePaths() {
+  return state.sources.filter((s) => s.enabled).map((s) => s.path);
+}
+
+function mergeSources(newItems) {
+  for (const item of newItems) {
+    const existing = state.sources.find((s) => s.path === item.path);
+    if (!existing) {
+      state.sources.push(item);
+    } else {
+      existing.char_count = item.char_count;
+    }
+  }
+  renderSources();
+}
+
+function renderSources() {
+  const activeCount = state.sources.filter((s) => s.enabled).length;
+  const badge = el("sources-badge");
+  if (badge) badge.textContent = String(activeCount);
+
+  const list = el("sources-list");
+  if (!list) return;
+  if (state.sources.length === 0) {
+    list.innerHTML = `<div class="empty-hint">No sources attached yet. Drop files in Vault/Sources or click Add Files.</div>`;
+    return;
+  }
+
+  list.innerHTML = state.sources
+    .map(
+      (s, i) => `
+      <div class="src-row">
+        <input type="checkbox" class="src-toggle" data-idx="${i}" ${s.enabled ? "checked" : ""} />
+        <span class="src-name" title="${escapeHtml(s.path)}">${escapeHtml(s.name)}</span>
+        <span class="src-kind">${escapeHtml(s.kind)}</span>
+        <span class="src-chars">${(s.char_count / 1000).toFixed(1)}k</span>
+        <button type="button" class="src-remove" data-idx="${i}" title="Remove">&times;</button>
+      </div>`
+    )
+    .join("");
+
+  list.querySelectorAll(".src-toggle").forEach((cb) => {
+    cb.addEventListener("change", (e) => {
+      const idx = Number(e.target.dataset.idx);
+      if (state.sources[idx]) {
+        state.sources[idx].enabled = e.target.checked;
+        renderSources();
+      }
+    });
+  });
+
+  list.querySelectorAll(".src-remove").forEach((btn) => {
+    btn.addEventListener("click", (e) => {
+      const idx = Number(e.target.dataset.idx);
+      state.sources.splice(idx, 1);
+      renderSources();
+    });
+  });
+}
+
+function toggleSourcesModal(force) {
+  state.sourcesOpen = typeof force === "boolean" ? force : !state.sourcesOpen;
+  el("sources-modal").classList.toggle("open", state.sourcesOpen);
+  if (state.sourcesOpen) {
+    renderSources();
+  }
+}
+
+async function refreshSources() {
+  try {
+    const items = await invoke("list_sources");
+    mergeSources(items);
+  } catch (_) {}
+}
+
 async function init() {
   startWaveformLoop();
 
   el("questions-submit")?.addEventListener("click", submitQuestions);
   el("questions-skip")?.addEventListener("click", skipQuestions);
+  el("sources-close")?.addEventListener("click", () => toggleSourcesModal(false));
+  el("sources-scan")?.addEventListener("click", refreshSources);
+  el("sources-pick")?.addEventListener("click", async () => {
+    try {
+      const items = await invoke("pick_source_files");
+      if (items.length > 0) {
+        mergeSources(items);
+        addLog(`Added ${items.length} reference source(s).`);
+      }
+    } catch (err) {
+      addLog(`Picker error: ${err}`);
+    }
+  });
+  el("sources-badge")?.parentElement?.addEventListener("click", () => toggleSourcesModal(true));
+
+  await refreshSources();
 
   setInterval(() => {
     el("clock").textContent = new Date().toTimeString().slice(0, 8);

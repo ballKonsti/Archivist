@@ -69,6 +69,7 @@ pub fn write_obsidian_note(
     teacher: &str,
     audio_path: Option<&Path>,
     quick_notes: &[QuickNote],
+    used_sources: &[String],
     recorded_at: DateTime<Local>,
     existing_path: Option<&Path>,
 ) -> Result<PathBuf, String> {
@@ -146,6 +147,14 @@ pub fn write_obsidian_note(
         parts.push("## My Quick Notes (During Class)".to_string());
         for qn in quick_notes {
             parts.push(format!("- **[{}]** {}", format_ts(qn.timestamp_sec), qn.text));
+        }
+        parts.push(String::new());
+    }
+
+    if !used_sources.is_empty() {
+        parts.push("## Reference Sources Used".to_string());
+        for src in used_sources {
+            parts.push(format!("- `{src}`"));
         }
         parts.push(String::new());
     }

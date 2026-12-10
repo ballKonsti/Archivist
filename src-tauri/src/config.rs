@@ -8,6 +8,7 @@ pub struct Config {
     pub vault_path: String,
     pub lessons_subdir: String,
     pub audio_subdir: String,
+    pub sources_subdir: String,
     pub whisper_model: String,
     pub cpu_threads: i32,
     pub ollama_url: String,
@@ -23,6 +24,7 @@ impl Default for Config {
             vault_path: home.join("Obsidian").join("School").to_string_lossy().to_string(),
             lessons_subdir: "Lessons".to_string(),
             audio_subdir: "Audio".to_string(),
+            sources_subdir: "Sources".to_string(),
             whisper_model: "small".to_string(),
             cpu_threads: 6,
             ollama_url: "http://127.0.0.1:11434".to_string(),
@@ -44,6 +46,10 @@ impl Config {
 
     pub fn audio_dir(&self) -> PathBuf {
         self.vault_dir().join(&self.audio_subdir)
+    }
+
+    pub fn sources_dir(&self) -> PathBuf {
+        self.vault_dir().join(&self.sources_subdir)
     }
 
     pub fn models_dir() -> PathBuf {

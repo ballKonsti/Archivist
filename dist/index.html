@@ -124,6 +124,7 @@
       <div class="key-item"><kbd>P</kbd> Pause</div>
       <div class="key-item"><kbd>S</kbd> Stop &amp; Analyze</div>
       <div class="key-item"><kbd>N</kbd> Note</div>
+      <div class="key-item"><kbd>U</kbd> Sources <span class="src-count" id="sources-badge">0</span></div>
       <div class="key-item"><kbd>E</kbd> Subject</div>
       <div class="key-item"><kbd>J</kbd><kbd>K</kbd> Navigate</div>
       <div class="key-item"><kbd>O</kbd> Process WAV</div>
@@ -145,6 +146,7 @@
         <div><kbd>P</kbd> / <kbd>Space</kbd></div><div>Pause or resume recording</div>
         <div><kbd>S</kbd></div><div>Stop recording &amp; run Whisper + Ollama</div>
         <div><kbd>N</kbd></div><div>Focus quick note input (<kbd>Enter</kbd> saves)</div>
+        <div><kbd>U</kbd></div><div>Manage reference sources for Qwen (PDF, MD, TXT)</div>
         <div><kbd>E</kbd></div><div>Edit subject &amp; teacher (<kbd>Tab</kbd> switches)</div>
         <div><kbd>J</kbd> / <kbd>↓</kbd></div><div>Move down in vault or scroll preview</div>
         <div><kbd>K</kbd> / <kbd>↑</kbd></div><div>Move up in vault or scroll preview</div>
@@ -169,6 +171,30 @@
       <div class="q-actions">
         <button type="button" class="btn-ghost" id="questions-skip">Skip</button>
         <button type="button" class="btn-primary" id="questions-submit">Refine Note</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Reference Sources Modal -->
+  <div class="modal-backdrop" id="sources-modal" aria-hidden="true">
+    <div class="modal-card modal-sources">
+      <div class="modal-title-bar">
+        <span>Reference Sources</span>
+        <span class="kbd-hint"><kbd>Esc</kbd> or <kbd>U</kbd> to close</span>
+      </div>
+      <p class="q-sub">Attach PDFs, slides, Markdown, or text files. Qwen reads enabled sources for terminology, formulas &amp; context.</p>
+      <div class="src-controls">
+        <button type="button" class="btn-primary" id="sources-pick">Add Files...</button>
+        <button type="button" class="btn-ghost" id="sources-scan">Scan Vault/Sources</button>
+      </div>
+      <div class="src-path-wrap">
+        <input type="text" id="source-path-input" placeholder="Paste file path and press Enter..." />
+      </div>
+      <div class="src-list" id="sources-list">
+        <div class="empty-hint">No sources attached yet. Drop files in Vault/Sources or click Add Files.</div>
+      </div>
+      <div class="q-actions">
+        <button type="button" class="btn-ghost" id="sources-close">Done</button>
       </div>
     </div>
   </div>
