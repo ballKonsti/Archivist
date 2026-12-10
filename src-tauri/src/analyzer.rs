@@ -145,7 +145,7 @@ async fn ollama_generate(
         prompt: user_prompt,
         stream: false,
         options: GenerateOptions {
-            num_ctx: 8192,
+            num_ctx: 12288,
             temperature: 0.2,
         },
     };
@@ -230,11 +230,11 @@ fn extract_title_and_body(raw: &str, subject: &str, allow_questions: bool) -> Le
     let mut in_questions = false;
 
     if let Some(first) = lines.next() {
-        let trimmed = first.trim();
-        if trimmed.to_uppercase().starts_with("TITLE:") {
-            let candidate = trimmed
+        let stripped = first.trim().trim_start_matches('#').trim_start_matches('*').trim();
+        if stripped.to_uppercase().starts_with("TITLE:") {
+            let candidate = stripped
                 .split_once(':')
-                .map(|(_, rhs)| rhs.trim().trim_matches('#').trim())
+                .map(|(_, rhs)| rhs.trim().trim_matches('#').trim_matches('*').trim())
                 .unwrap_or("");
             if !candidate.is_empty() {
                 title = candidate.to_string();
@@ -304,10 +304,13 @@ where
     };
 
     let system_prompt = format!(
-        "You are an expert student note-taker. Write all output in {lang_hint}. \
-        Transform raw classroom speech-to-text transcripts into crisp, clean Obsidian Markdown study notes. \
-        Fix speech-to-text typos, use clean formatting (Obsidian callouts, bold key terms, concise bullet points, inline code/formulas), \
-        and never wrap the entire output in markdown code fences."
+        "You are an expert computer science / school tutor and note-taker. Write all output in {lang_hint}. \
+        Transform raw classroom speech-to-text transcripts into accurate, concrete Obsidian Markdown study notes (Mitschrift). \
+        IMPORTANT RULES:\n\
+        1. The transcript comes from speech-to-text (Whisper) and may mishear technical terms (e.g. 'Parksen' -> 'Parsen', 'Regionärie' -> 'Dictionary', 'Lock-Datei' -> 'Log-Datei', 'Nummerwerk' -> 'enumerate()', 'Stream' -> 'String'). Silently repair obvious speech-to-text errors using context and the provided Reference Sources.\n\
+        2. NEVER invent vague, circular, or filler definitions (e.g. NEVER write 'X is an element used in Software Engineering to process information'). Only explain what was actually taught and how it works in practice (code, steps, examples).\n\
+        3. If a word or phrase is clearly garbled by speech-to-text and you CANNOT deduce what it means, DO NOT include a fake definition—ask the student about it in QUESTIONS: at the end.\n\
+        4. Never wrap the entire output in markdown code fences."
     );
 
     let working_text = if transcript_text.len() > MAX_SINGLE_PASS_CHARS {
@@ -367,13 +370,13 @@ where
 
     let final_prompt = format!(
         "Subject: {subject}\nLanguage: {lang_hint}{notes_block}{sources_block}{clarif_block}\n\
-        Output ONLY clean Obsidian Markdown (no surrounding ```markdown code block) starting with a first line:\n\
+        Output ONLY clean Obsidian Markdown (no surrounding ```markdown code block) starting with a first line (NO ### prefix):\n\
         TITLE: <short, specific topic title (max 8 words)>\n\n\
         Then include these clean sections (translate headings to match the lesson language if German):\n\
-        > [!summary] Overview\n> (2-4 concise sentences summarizing the lesson)\n\n\
-        ## Key Concepts\n- **Term / Concept:** Clear explanation with sub-bullets if needed\n\n\
+        > [!summary] Overview\n> (2-4 concrete sentences summarizing what the teacher actually explained or solved in this lesson)\n\n\
+        ## Key Concepts & Workflow\n- **Concept / Step:** Concrete explanation, how it works, or code/regex pattern discussed (NO generic filler)\n\n\
         ## Homework & Deadlines\n- (Any homework, exams, or dates; if none, write `- None mentioned`)\n\n\
-        ## Study & Review\n- Helpful definitions, examples, and 2-3 short review questions with answers\n\n\
+        ## Review Questions\n- 2-3 specific questions testing what was actually covered in class, each with a concise answer\n\n\
         {ask_instruction}\n\n\
         Lesson content:\n{working_text}"
     );

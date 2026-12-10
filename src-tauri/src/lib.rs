@@ -11,8 +11,8 @@ use obsidian::{ensure_vault_initialized, write_obsidian_note};
 use recorder::{ActiveRecorder, QuickNote};
 use serde::{Deserialize, Serialize};
 use sources::{
-    inspect_source_file, load_sources_for_context, pick_source_files_dialog, scan_vault_sources,
-    SourceItem,
+    inspect_source, inspect_source_file, load_sources_for_context, pick_source_files_dialog,
+    scan_vault_sources, SourceItem,
 };
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -279,7 +279,7 @@ async fn run_pipeline(
             .collect::<Vec<_>>()
             .join("\n");
 
-        let (sources_context, used_sources) = load_sources_for_context(&source_paths, 10_000);
+        let (sources_context, used_sources) = load_sources_for_context(&source_paths, 10_000).await;
         if !used_sources.is_empty() {
             emit_pipeline(
                 &app,
@@ -553,7 +553,7 @@ async fn submit_ai_clarifications(
         .collect::<Vec<_>>()
         .join("\n");
 
-    let (sources_context, used_sources) = load_sources_for_context(&pending.source_paths, 10_000);
+    let (sources_context, used_sources) = load_sources_for_context(&pending.source_paths, 10_000).await;
 
     let app_ai = app.clone();
     let res = analyzer::analyze_transcript(
@@ -609,9 +609,8 @@ fn list_sources(state: State<'_, AppState>) -> Vec<SourceItem> {
 }
 
 #[tauri::command]
-fn add_source_path(path: String) -> Result<SourceItem, String> {
-    let p = PathBuf::from(path.trim());
-    inspect_source_file(&p, true)
+async fn add_source_path(path: String) -> Result<SourceItem, String> {
+    inspect_source(&path, true).await
 }
 
 #[tauri::command]

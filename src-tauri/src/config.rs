@@ -28,7 +28,7 @@ impl Default for Config {
             whisper_model: "small".to_string(),
             cpu_threads: 6,
             ollama_url: "http://127.0.0.1:11434".to_string(),
-            ollama_model: "qwen2.5:1.5b".to_string(),
+            ollama_model: "qwen2.5:3b".to_string(),
             language: "auto".to_string(),
             keep_audio: true,
         }
