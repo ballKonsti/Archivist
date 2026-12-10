@@ -178,7 +178,15 @@ inline constexpr const char* kWebViewHtml = R"HTML(<!DOCTYPE html>
   }
   .meter-track {
     flex: 1;
-    height: 3px;
+    height: 2px;
+    background: var(--surface-2);
+    border-radius: 999px;
+    overflow: hidden;
+  }
+  .pipe-track {
+    width: 100%;
+    height: 2px;
+    flex: 0 0 2px;
     background: var(--surface-2);
     border-radius: 999px;
     overflow: hidden;
@@ -356,6 +364,43 @@ inline constexpr const char* kWebViewHtml = R"HTML(<!DOCTYPE html>
     flex-direction: column;
     gap: 7px;
   }
+
+  /* Zen Wave View (Z) */
+  #zenOverlay {
+    position: fixed;
+    inset: 0;
+    background: var(--bg);
+    display: none;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    z-index: 40;
+  }
+  body.zen-mode #zenOverlay { display: flex; }
+  canvas#zenCanvas {
+    width: 100%;
+    height: 100%;
+    display: block;
+  }
+  .zen-hud {
+    position: fixed;
+    bottom: 22px;
+    left: 50%;
+    transform: translateX(-50%);
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 5px 14px;
+    border-radius: 999px;
+    background: rgba(16, 18, 22, 0.75);
+    border: 1px solid var(--border);
+    color: var(--dim);
+    font-size: 11px;
+    font-family: "JetBrains Mono", monospace;
+    opacity: 0.45;
+    transition: opacity 0.2s ease;
+  }
+  .zen-hud:hover { opacity: 1; color: var(--muted); }
 </style>
 </head>
 <body>
@@ -375,6 +420,7 @@ inline constexpr const char* kWebViewHtml = R"HTML(<!DOCTYPE html>
       <button id="btnPause">Pause</button>
       <button id="btnStop" class="danger">Stop &amp; Note</button>
       <button id="btnSlide">Slide (C)</button>
+      <button id="btnZen" class="ghost">Zen (Z)</button>
       <button id="btnHelp" class="ghost">?</button>
     </div>
   </header>
@@ -408,7 +454,7 @@ inline constexpr const char* kWebViewHtml = R"HTML(<!DOCTYPE html>
           <span class="step-pill" data-step="4">4 RAG</span>
           <span class="step-pill" data-step="5">5 Vault</span>
         </div>
-        <div class="meter-track"><div id="pipeFill" class="meter-fill"></div></div>
+        <div class="pipe-track"><div id="pipeFill" class="meter-fill"></div></div>
         <div id="logBox" class="log-box"></div>
       </div>
     </section>
@@ -442,9 +488,19 @@ inline constexpr const char* kWebViewHtml = R"HTML(<!DOCTYPE html>
   </main>
 
   <footer class="keybar">
-    <span>R Rec · P/Space Pause · S Stop · C Slide · N Note · E Meta · J/K Nav · O Process WAV · F5 Refresh · ? Help · Q Quit</span>
+    <span>R Rec · P/Space Pause · S Stop · C Slide · Z Zen Wave · N Note · E Meta · J/K Nav · O WAV · ? Help · Q Quit</span>
     <span id="modelSummary">whisper.cpp + Ollama</span>
   </footer>
+</div>
+
+<div id="zenOverlay">
+  <canvas id="zenCanvas"></canvas>
+  <div class="zen-hud">
+    <span id="zenDot" class="dot"></span>
+    <span id="zenTimer">IDLE</span>
+    <span>·</span>
+    <span>Z Exit · R Rec · P Pause · S Stop</span>
+  </div>
 </div>
 
 <div id="helpModal" class="modal-backdrop">
@@ -455,6 +511,7 @@ inline constexpr const char* kWebViewHtml = R"HTML(<!DOCTYPE html>
       <span class="kbd">P / Space</span><span>Pause or resume recording</span>
       <span class="kbd">S</span><span>Stop recording &amp; run Whisper + Ollama + RAG</span>
       <span class="kbd">C</span><span>Capture slide screenshot + Tesseract OCR</span>
+      <span class="kbd">Z</span><span>Toggle Zen Wave focus view</span>
       <span class="kbd">N</span><span>Focus quick note input</span>
       <span class="kbd">E</span><span>Edit Subject &amp; Teacher</span>
       <span class="kbd">J / K</span><span>Navigate Vault list</span>
@@ -505,38 +562,13 @@ const waveHistory = new Array(72).fill(0.02);
 let state = { rec_state: 'idle', vault: [], selected_idx: 0, logs: [], notes: [], slides: [] };
 
 let wavePhase = 0;
-let smoothAmp = 0.04;
+let smoothAmp = 0.05;
 
-function drawRibbon(ctx, w, h, amp, freq, phase, strokeStyle, lineWidth, fillStyle) {
-  const mid = h / 2;
-  const pts = 80;
-  ctx.beginPath();
-  for (let i = 0; i <= pts; i++) {
-    const t = i / pts;
-    const x = t * w;
-    const env = Math.sin(t * Math.PI); // taper smoothly at edges
-    const y = mid + Math.sin(t * freq * Math.PI * 2 + phase) * amp * env * (h * 0.36);
-    if (i === 0) ctx.moveTo(x, y);
-    else ctx.lineTo(x, y);
-  }
-  ctx.strokeStyle = strokeStyle;
-  ctx.lineWidth = lineWidth;
-  ctx.stroke();
-
-  if (fillStyle) {
-    ctx.lineTo(w, mid);
-    ctx.lineTo(0, mid);
-    ctx.closePath();
-    ctx.fillStyle = fillStyle;
-    ctx.fill();
-  }
-}
-
-function drawWave() {
-  const canvas = el('waveCanvas');
+function renderWaveCanvas(canvas, isZen) {
   const dpr = window.devicePixelRatio || 1;
   const w = canvas.clientWidth, h = canvas.clientHeight;
-  if (w > 0 && h > 0 && (canvas.width !== Math.floor(w * dpr) || canvas.height !== Math.floor(h * dpr))) {
+  if (w <= 0 || h <= 0) return;
+  if (canvas.width !== Math.floor(w * dpr) || canvas.height !== Math.floor(h * dpr)) {
     canvas.width = Math.floor(w * dpr);
     canvas.height = Math.floor(h * dpr);
   }
@@ -544,25 +576,71 @@ function drawWave() {
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
   ctx.clearRect(0, 0, w, h);
 
-  const targetAmp = state.rec_state === 'recording'
-    ? Math.max(0.08, Math.min(1.0, waveHistory[waveHistory.length - 1] * 1.15))
-    : 0.05;
-  smoothAmp += (targetAmp - smoothAmp) * 0.14;
-  wavePhase += state.rec_state === 'recording' ? 0.095 : 0.025;
+  const mid = h / 2;
+  const padX = isZen ? w * 0.08 : 14;
+  const span = w - padX * 2;
+  const maxH = isZen ? h * 0.24 : h * 0.36;
 
-  // Hairline center reference
+  // Ultra-thin baseline
   ctx.beginPath();
-  ctx.moveTo(0, h / 2);
-  ctx.lineTo(w, h / 2);
-  ctx.strokeStyle = 'rgba(255, 255, 255, 0.05)';
+  ctx.moveTo(padX, mid);
+  ctx.lineTo(w - padX, mid);
+  ctx.strokeStyle = 'rgba(255, 255, 255, 0.045)';
   ctx.lineWidth = 1;
   ctx.stroke();
 
-  // Layered minimal silk sine waves
-  drawRibbon(ctx, w, h, smoothAmp * 0.55, 1.8, -wavePhase * 0.7, 'rgba(255, 255, 255, 0.14)', 1.0, null);
-  drawRibbon(ctx, w, h, smoothAmp * 0.80, 2.4, wavePhase * 1.15 + 1.2, 'rgba(255, 255, 255, 0.28)', 1.2, null);
-  drawRibbon(ctx, w, h, smoothAmp, 2.0, wavePhase, 'rgba(243, 244, 246, 0.85)', 1.5, 'rgba(255, 255, 255, 0.035)');
+  const layers = [
+    { mul: 1.00, freq: 1.6, speed: 1.00, alpha: 0.85, lw: isZen ? 1.6 : 1.25 },
+    { mul: 0.72, freq: 2.3, speed: -0.75, alpha: 0.36, lw: isZen ? 1.2 : 1.00 },
+    { mul: 0.45, freq: 3.1, speed: 1.35, alpha: 0.16, lw: 0.90 },
+  ];
 
+  const pts = isZen ? 120 : 80;
+  for (const l of layers) {
+    for (const sign of [1, -1]) {
+      ctx.beginPath();
+      for (let i = 0; i <= pts; i++) {
+        const t = i / pts;
+        const x = padX + t * span;
+        const win = Math.pow(Math.sin(t * Math.PI), 1.6);
+        const mod = 0.65 + 0.35 * Math.cos(t * 4.5 - wavePhase * 0.6);
+        const y = mid + sign * Math.sin(t * l.freq * Math.PI * 2 + wavePhase * l.speed) * smoothAmp * l.mul * win * mod * maxH;
+        if (i === 0) ctx.moveTo(x, y);
+        else ctx.lineTo(x, y);
+      }
+      ctx.strokeStyle = `rgba(236, 238, 242, ${l.alpha})`;
+      ctx.lineWidth = l.lw;
+      ctx.stroke();
+    }
+  }
+
+  // Subtle floating crest nodes on primary wave
+  const dots = isZen ? 28 : 18;
+  ctx.fillStyle = state.rec_state === 'recording' ? 'rgba(229, 72, 77, 0.7)' : 'rgba(255, 255, 255, 0.45)';
+  for (let i = 1; i < dots; i++) {
+    const t = i / dots;
+    const x = padX + t * span;
+    const win = Math.pow(Math.sin(t * Math.PI), 1.6);
+    const mod = 0.65 + 0.35 * Math.cos(t * 4.5 - wavePhase * 0.6);
+    const offset = Math.sin(t * 1.6 * Math.PI * 2 + wavePhase) * smoothAmp * win * mod * maxH;
+    ctx.beginPath();
+    ctx.arc(x, mid + offset, isZen ? 1.8 : 1.3, 0, Math.PI * 2);
+    ctx.fill();
+  }
+}
+
+function drawWave() {
+  const targetAmp = state.rec_state === 'recording'
+    ? Math.max(0.10, Math.min(1.0, waveHistory[waveHistory.length - 1] * 1.25))
+    : 0.06;
+  smoothAmp += (targetAmp - smoothAmp) * 0.14;
+  wavePhase += state.rec_state === 'recording' ? 0.085 : 0.022;
+
+  if (document.body.classList.contains('zen-mode')) {
+    renderWaveCanvas(el('zenCanvas'), true);
+  } else {
+    renderWaveCanvas(el('waveCanvas'), false);
+  }
   requestAnimationFrame(drawWave);
 }
 requestAnimationFrame(drawWave);
@@ -624,19 +702,26 @@ window.archivistUpdate = (patch) => {
 
   const dot = el('statusDot');
   const timer = el('recTimer');
+  const zdot = el('zenDot');
+  const ztimer = el('zenTimer');
   dot.className = 'dot';
+  zdot.className = 'dot';
   timer.className = 'badge';
   if (state.rec_state === 'recording') {
-    dot.classList.add('rec'); timer.classList.add('rec');
+    dot.classList.add('rec'); zdot.classList.add('rec'); timer.classList.add('rec');
     timer.textContent = `REC ${state.elapsed || '00:00'}`;
+    ztimer.textContent = timer.textContent;
   } else if (state.rec_state === 'paused') {
-    dot.classList.add('paused');
+    dot.classList.add('paused'); zdot.classList.add('paused');
     timer.textContent = `PAUSED ${state.elapsed || '00:00'}`;
+    ztimer.textContent = timer.textContent;
   } else if (state.rec_state === 'processing') {
-    dot.classList.add('proc');
+    dot.classList.add('proc'); zdot.classList.add('proc');
     timer.textContent = 'PROCESSING';
+    ztimer.textContent = 'PROCESSING';
   } else {
     timer.textContent = 'IDLE';
+    ztimer.textContent = 'IDLE';
   }
 
   if (patch.pipe_stage !== undefined) el('pipeStageBadge').textContent = patch.pipe_stage;
@@ -707,6 +792,7 @@ el('btnRec').onclick = () => post('start_rec', { subject: el('subjectInput').val
 el('btnPause').onclick = () => post('toggle_pause');
 el('btnStop').onclick = () => post('stop_analyze', { subject: el('subjectInput').value, teacher: el('teacherInput').value });
 el('btnSlide').onclick = () => post('capture_slide');
+el('btnZen').onclick = () => document.body.classList.toggle('zen-mode');
 el('btnHelp').onclick = () => el('helpModal').classList.add('open');
 el('closeHelpBtn').onclick = () => el('helpModal').classList.remove('open');
 el('btnRefresh').onclick = () => post('refresh_vault');
@@ -739,6 +825,7 @@ el('saveGlossBtn').onclick = () => {
 document.addEventListener('keydown', (e) => {
   if (e.key === 'Escape') {
     el('helpModal').classList.remove('open');
+    document.body.classList.remove('zen-mode');
     if (document.activeElement) document.activeElement.blur();
     return;
   }
@@ -747,6 +834,7 @@ document.addEventListener('keydown', (e) => {
   if (el('clarModal').classList.contains('open') || el('glossModal').classList.contains('open')) return;
 
   if (e.key === '?') el('helpModal').classList.toggle('open');
+  else if (e.key === 'z' || e.key === 'Z') document.body.classList.toggle('zen-mode');
   else if (e.key === 'r' || e.key === 'R') el('btnRec').click();
   else if (e.key === 'p' || e.key === 'P' || e.key === ' ') { e.preventDefault(); el('btnPause').click(); }
   else if (e.key === 's' || e.key === 'S') el('btnStop').click();
