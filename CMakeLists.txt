@@ -1,0 +1,83 @@
+cmake_minimum_required(VERSION 3.24)
+project(archivist VERSION 0.1.0 LANGUAGES C CXX)
+
+set(CMAKE_CXX_STANDARD 20)
+set(CMAKE_CXX_STANDARD_REQUIRED ON)
+set(CMAKE_CXX_EXTENSIONS OFF)
+
+include(FetchContent)
+include(CTest)
+
+set(ARCHIVIST_WARN_FLAGS
+    $<$<CXX_COMPILER_ID:GNU,Clang>:-Wall -Wextra -Wpedantic -Werror=return-type>
+)
+
+# Pinned FetchContent dependencies (see DEPS.md)
+FetchContent_Declare(
+    spdlog
+    GIT_REPOSITORY https://github.com/gabime/spdlog.git
+    GIT_TAG v1.15.0
+    GIT_SHALLOW TRUE
+)
+FetchContent_Declare(
+    tl_expected
+    GIT_REPOSITORY https://github.com/TartanLlama/expected.git
+    GIT_TAG v1.1.0
+    GIT_SHALLOW TRUE
+)
+set(EXPECTED_BUILD_TESTS OFF CACHE BOOL "" FORCE)
+
+FetchContent_Declare(
+    nlohmann_json
+    GIT_REPOSITORY https://github.com/nlohmann/json.git
+    GIT_TAG v3.11.3
+    GIT_SHALLOW TRUE
+)
+
+FetchContent_Declare(
+    googletest
+    GIT_REPOSITORY https://github.com/google/googletest.git
+    GIT_TAG v1.15.2
+    GIT_SHALLOW TRUE
+)
+set(INSTALL_GTEST OFF CACHE BOOL "" FORCE)
+
+FetchContent_MakeAvailable(spdlog tl_expected nlohmann_json googletest)
+
+# Core library: ZERO GUI dependencies
+add_library(archivist_core STATIC
+    core/src/config.cpp
+    core/src/archivist_core.cpp
+)
+target_include_directories(archivist_core PUBLIC
+    ${CMAKE_CURRENT_SOURCE_DIR}/core/include
+)
+target_compile_definitions(archivist_core PUBLIC
+    ARCHIVIST_VERSION="${PROJECT_VERSION}"
+)
+target_compile_options(archivist_core PRIVATE ${ARCHIVIST_WARN_FLAGS})
+target_link_libraries(archivist_core PUBLIC
+    spdlog::spdlog
+    tl::expected
+    nlohmann_json::nlohmann_json
+)
+
+# Headless CLI executable: ZERO GUI libs linked
+add_executable(archivist
+    ui/src/main.cpp
+)
+target_compile_options(archivist PRIVATE ${ARCHIVIST_WARN_FLAGS})
+target_link_libraries(archivist PRIVATE archivist_core)
+
+if(BUILD_TESTING)
+    add_executable(archivist_tests
+        tests/test_config.cpp
+    )
+    target_compile_options(archivist_tests PRIVATE ${ARCHIVIST_WARN_FLAGS})
+    target_link_libraries(archivist_tests PRIVATE
+        archivist_core
+        GTest::gtest_main
+    )
+    include(GoogleTest)
+    gtest_discover_tests(archivist_tests)
+endif()

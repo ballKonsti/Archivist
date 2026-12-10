@@ -1,0 +1,8 @@
+build/
+out/
+.cache/
+*.swp
+*.swo
+.vscode/
+.idea/
+CMakeUserPresets.json
