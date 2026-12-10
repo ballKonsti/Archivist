@@ -180,3 +180,12 @@ if(BUILD_TESTING)
     include(GoogleTest)
     gtest_discover_tests(archivist_tests)
 endif()
+
+install(TARGETS archivist archivist-gui RUNTIME DESTINATION bin)
+
+set(CPACK_PACKAGE_NAME "archivist")
+set(CPACK_PACKAGE_VERSION "${PROJECT_VERSION}")
+set(CPACK_PACKAGE_VENDOR "Archivist")
+set(CPACK_PACKAGE_DESCRIPTION_SUMMARY "100% local C++20 lecture capture, Whisper ASR, and Obsidian note generator")
+set(CPACK_GENERATOR "TGZ")
+include(CPack)
