@@ -1,0 +1,37 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 220" width="900" height="220" role="img" aria-label="Archivist C++20">
+  <defs>
+    <linearGradient id="bg" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#0d0d10"/>
+      <stop offset="100%" stop-color="#17171c"/>
+    </linearGradient>
+    <linearGradient id="accent" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#0a84ff"/>
+      <stop offset="50%" stop-color="#30d158"/>
+      <stop offset="100%" stop-color="#ff9f0a"/>
+    </linearGradient>
+  </defs>
+  <rect width="900" height="220" rx="18" fill="url(#bg)" stroke="#2c2c34" stroke-width="1.5"/>
+  <text x="48" y="82" fill="#f5f5f7" font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Display', 'Segoe UI', sans-serif" font-size="40" font-weight="700">Archivist</text>
+  <text x="48" y="114" fill="#a1a1aa" font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Segoe UI', sans-serif" font-size="16">100% Local Native C++20 Lecture Capture, Whisper ASR &amp; Obsidian Mitschriften</text>
+
+  <!-- Animated pulse bar -->
+  <rect x="48" y="138" width="804" height="3" rx="1.5" fill="#27272f"/>
+  <rect x="48" y="138" width="220" height="3" rx="1.5" fill="url(#accent)">
+    <animate attributeName="x" values="48;632;48" dur="4.5s" repeatCount="indefinite"/>
+  </rect>
+
+  <!-- Pipeline pills -->
+  <g font-family="'SF Mono', 'JetBrains Mono', monospace" font-size="12" fill="#e4e4e7">
+    <rect x="48" y="160" width="145" height="30" rx="8" fill="#1e1e26" stroke="#0a84ff" stroke-opacity="0.6"/>
+    <text x="120" y="179" text-anchor="middle">miniaudio 48kHz</text>
+
+    <rect x="213" y="160" width="165" height="30" rx="8" fill="#1e1e26" stroke="#30d158" stroke-opacity="0.6"/>
+    <text x="295" y="179" text-anchor="middle">whisper.cpp + VAD</text>
+
+    <rect x="398" y="160" width="165" height="30" rx="8" fill="#1e1e26" stroke="#ff9f0a" stroke-opacity="0.6"/>
+    <text x="480" y="179" text-anchor="middle">Ollama JSON Schema</text>
+
+    <rect x="583" y="160" width="165" height="30" rx="8" fill="#1e1e26" stroke="#bf5af2" stroke-opacity="0.6"/>
+    <text x="665" y="179" text-anchor="middle">sqlite-vec + Vault</text>
+  </g>
+</svg>
