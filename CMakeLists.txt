@@ -15,6 +15,7 @@ find_package(OpenGL REQUIRED)
 pkg_check_modules(SOXR REQUIRED IMPORTED_TARGET soxr)
 pkg_check_modules(SDL3 REQUIRED IMPORTED_TARGET sdl3)
 pkg_check_modules(SQLITE3 REQUIRED IMPORTED_TARGET sqlite3)
+pkg_check_modules(WEBKITGTK REQUIRED IMPORTED_TARGET webkitgtk-6.0 gtk4)
 
 set(ARCHIVIST_WARN_FLAGS
     $<$<CXX_COMPILER_ID:GNU,Clang>:-Wall -Wextra -Wpedantic -Werror=return-type>
@@ -165,6 +166,19 @@ target_link_libraries(archivist-gui PRIVATE
     archivist_imgui
 )
 
+# Native WebKitGTK 6.0 WebView executable
+add_executable(archivist-webview
+    ui/src/webview_main.cpp
+)
+target_include_directories(archivist-webview PRIVATE
+    ${CMAKE_CURRENT_SOURCE_DIR}/ui/include
+)
+target_compile_options(archivist-webview PRIVATE ${ARCHIVIST_WARN_FLAGS})
+target_link_libraries(archivist-webview PRIVATE
+    archivist_core
+    PkgConfig::WEBKITGTK
+)
+
 if(BUILD_TESTING)
     add_executable(archivist_tests
         tests/test_config.cpp
@@ -185,7 +199,7 @@ if(BUILD_TESTING)
     gtest_discover_tests(archivist_tests)
 endif()
 
-install(TARGETS archivist archivist-gui RUNTIME DESTINATION bin)
+install(TARGETS archivist archivist-gui archivist-webview RUNTIME DESTINATION bin)
 
 set(CPACK_PACKAGE_NAME "archivist")
 set(CPACK_PACKAGE_VERSION "${PROJECT_VERSION}")
